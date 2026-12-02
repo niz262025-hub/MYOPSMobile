@@ -13,7 +13,7 @@
         "simulator": false
       },
       "env": {
-        "EXPO_PUBLIC_MYOPS_AUTH_BASE_URL": "https://southerndotcom-website-git-feat-mobi-f66adf-mohd-syaiful-nizam1.vercel.app"
+        "EXPO_PUBLIC_MYOPS_AUTH_BASE_URL": "https://southerndotcom-website-git-fix-stagi-3dae88-mohd-syaiful-nizam1.vercel.app"
       }
     },
     "preview": {
@@ -25,7 +25,7 @@
         "simulator": false
       },
       "env": {
-        "EXPO_PUBLIC_MYOPS_AUTH_BASE_URL": "https://southerndotcom-website-git-feat-mobi-f66adf-mohd-syaiful-nizam1.vercel.app"
+        "EXPO_PUBLIC_MYOPS_AUTH_BASE_URL": "https://southerndotcom-website-git-fix-stagi-3dae88-mohd-syaiful-nizam1.vercel.app"
       }
     },
     "production": {
