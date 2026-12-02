@@ -11,8 +11,12 @@ async function loadApplicationStates(token: string): Promise<Record<string, unkn
   const response = await fetch(AUTH_ENDPOINTS.me, { headers: { Authorization: `Bearer ${token}` } });
   if (!response.ok) return {};
   const account = await response.json();
-  return account?.active === true && account.products && typeof account.products === 'object'
-    && !Array.isArray(account.products) ? account.products : {};
+  if (account?.active !== true || typeof account.user_id !== 'string' || !account.user_id
+      || !['personal', 'business'].includes(account.account_type)
+      || typeof account.workspace?.organization_id !== 'string' || !account.workspace.organization_id
+      || !account.products || typeof account.products !== 'object' || Array.isArray(account.products)) return {};
+  return Object.fromEntries(Object.entries(account.products).filter(([, state]) =>
+    state === 'active' || state === 'none' || state === 'coming_soon'));
 }
 
 export default function Home() {
