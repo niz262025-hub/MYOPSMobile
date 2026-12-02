@@ -16,11 +16,7 @@ function getRandomBytes(length: number): Uint8Array {
     return buffer;
   }
 
-  const bytes = new Uint8Array(length);
-  for (let index = 0; index < length; index += 1) {
-    bytes[index] = Math.floor(Math.random() * 256);
-  }
-  return bytes;
+  throw new Error('Secure random generation is unavailable');
 }
 
 export function createVerifier(): string {
