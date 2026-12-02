@@ -5,12 +5,12 @@ import { catalog } from '../../src/catalog';
 
 export default function ModuleScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const module = catalog.find(item => item.slug === slug && item.phase === 1);
+  const module = catalog.find(item => item.slug === slug);
 
   return <View style={styles.root}>
     <Pressable accessibilityRole="button" onPress={() => router.replace('/')}><Text style={styles.back}>‹ MYOPS</Text></Pressable>
     <Text style={styles.title}>{module?.name ?? 'Module unavailable'}</Text>
-    <Text style={styles.body}>{module ? `${module.description}. Native functionality is still in development and is not yet connected to your data.` : 'This module is not available.'}</Text>
+    <Text style={styles.body}>{module ? 'Coming Soon' : 'This module is not available.'}</Text>
     <Text style={styles.body}>Access, roles and subscriptions must be verified by MYOPS before any records can be displayed or changed.</Text>
   </View>;
 }
