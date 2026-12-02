@@ -5,12 +5,22 @@ import type { CatalogApp } from '../src/catalog';
 import { startMobileLogin } from '../src/auth/native-login';
 import { bootstrapMobileSession, getMobileAccessToken, logoutMobileSession } from '../src/auth/mobile-api';
 
-import { router } from 'expo-router';
+import { AUTH_ENDPOINTS } from '../src/auth/config';
+
+async function loadApplicationStates(token: string): Promise<Record<string, unknown>> {
+  const response = await fetch(AUTH_ENDPOINTS.me, { headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) return {};
+  const account = await response.json();
+  return account?.active === true && account.products && typeof account.products === 'object'
+    && !Array.isArray(account.products) ? account.products : {};
+}
 
 export default function Home() {
   const [status, setStatus] = useState('Login with MYOPS to check your account.');
   const [busy, setBusy] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
+
+  const [products, setProducts] = useState<Record<string, unknown>>({});
 
   useEffect(() => {
     let active = true;
@@ -19,6 +29,10 @@ export default function Home() {
       try {
         const validSession = await bootstrapMobileSession();
         if (!active) return;
+        const token = validSession ? await getMobileAccessToken() : null;
+        const available = token ? await loadApplicationStates(token) : {};
+        if (!active) return;
+        setProducts(available);
         setSignedIn(validSession);
         setStatus(validSession ? 'MYOPS session connected.' : 'Guest browsing.');
       } catch {
@@ -37,6 +51,7 @@ export default function Home() {
       await startMobileLogin();
       const token = await getMobileAccessToken();
       const authenticated = Boolean(token);
+      setProducts(token ? await loadApplicationStates(token) : {});
       setSignedIn(authenticated);
       setStatus(authenticated ? 'MYOPS session connected.' : 'Session not available.');
     } catch (error) {
@@ -48,6 +63,7 @@ export default function Home() {
 
   const signOut = async () => {
     setBusy(true);
+    setProducts({});
     try {
       await logoutMobileSession();
       setSignedIn(false);
@@ -61,13 +77,12 @@ export default function Home() {
   };
 
   const renderApp = ({ item }: { item: CatalogApp }) => {
-    const phaseOne = item.phase === 1;
+    const product = signedIn ? products[item.slug] : undefined;
     return <View style={styles.card}>
       <Text style={styles.emoji}>{item.icon}</Text>
       <Text style={styles.name}>{item.name}</Text>
       <Text style={styles.muted}>{item.description}</Text>
-      <Text style={styles.muted}>{phaseOne ? 'Mobile module in development' : 'Coming Soon'}</Text>
-      {phaseOne && <Pressable accessibilityRole="button" accessibilityLabel={'View ' + item.name} style={styles.secondaryButton} onPress={() => router.push({ pathname: '/module/[slug]', params: { slug: item.slug } })}><Text style={styles.secondaryText}>View module</Text></Pressable>}
+      <Text style={styles.muted}>{product === 'active' ? 'Access active' : product === 'none' ? 'Subscription required' : 'Coming Soon'}</Text>
     </View>;
   };
 
@@ -95,6 +110,4 @@ const styles = StyleSheet.create({
   card: { flex: 1, minHeight: 210, backgroundColor: '#fff', borderRadius: 16, margin: 6, padding: 12, gap: 8 },
   name: { fontWeight: '700', fontSize: 17 },
   muted: { color: '#67748C', fontSize: 12 },
-  secondaryButton: { borderWidth: 1, borderColor: '#303F94', borderRadius: 8, padding: 8, alignItems: 'center' },
-  secondaryText: { color: '#303F94', fontSize: 12, fontWeight: '700' }
 });
