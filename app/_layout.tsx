@@ -1,3 +1,4 @@
+import { LanguageProvider } from '../src/language';
 import { useEffect } from 'react';
 import { Linking } from 'react-native';
 import { Stack } from 'expo-router';
@@ -13,5 +14,5 @@ export default function RootLayout() {
   const subscription = Linking.addEventListener('url', ({ url }) => { void handleMobileCallback(url); });
   return () => subscription.remove();
  }, []);
- return <Stack screenOptions={{ headerShown: false }} />;
+ return <LanguageProvider><Stack screenOptions={{ headerShown: false }} /></LanguageProvider>;
 }

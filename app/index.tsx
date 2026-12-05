@@ -1,3 +1,5 @@
+import { router } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useEffect, useState } from 'react';
 import { View, Text, FlatList, StyleSheet, Pressable } from 'react-native';
 import { catalog } from '../src/catalog';
@@ -5,6 +7,8 @@ import type { CatalogApp } from '../src/catalog';
 import { startMobileLogin } from '../src/auth/native-login';
 import { bootstrapMobileSession, getMobileAccessToken, logoutMobileSession } from '../src/auth/mobile-api';
 
+import { useLanguage } from '../src/language';
+import { languages, type Locale, type MessageKey } from '../src/messages';
 import { AUTH_ENDPOINTS } from '../src/auth/config';
 
 async function loadApplicationStates(token: string): Promise<Record<string, unknown>> {
@@ -20,7 +24,8 @@ async function loadApplicationStates(token: string): Promise<Record<string, unkn
 }
 
 export default function Home() {
-  const [status, setStatus] = useState('Login with MYOPS to check your account.');
+  const { locale, selectLanguage, t } = useLanguage();
+  const [status, setStatus] = useState<MessageKey>('checking');
   const [busy, setBusy] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
 
@@ -38,11 +43,11 @@ export default function Home() {
         if (!active) return;
         setProducts(available);
         setSignedIn(validSession);
-        setStatus(validSession ? 'MYOPS session connected.' : 'Guest browsing.');
+        setStatus(validSession ? 'connected' : 'guest');
       } catch {
         if (!active) return;
         setSignedIn(false);
-        setStatus('Guest browsing.');
+        setStatus('guest');
       }
     })();
 
@@ -57,9 +62,9 @@ export default function Home() {
       const authenticated = Boolean(token);
       setProducts(token ? await loadApplicationStates(token) : {});
       setSignedIn(authenticated);
-      setStatus(authenticated ? 'MYOPS session connected.' : 'Session not available.');
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Login failed');
+      setStatus(authenticated ? 'connected' : 'unavailable');
+    } catch {
+      setStatus('loginFailed');
     } finally {
       setBusy(false);
     }
@@ -71,41 +76,52 @@ export default function Home() {
     try {
       await logoutMobileSession();
       setSignedIn(false);
-      setStatus('Signed out.');
+      setStatus('signedOut');
     } catch {
       setSignedIn(false);
-      setStatus('Local session cleared; remote logout could not be confirmed.');
+      setStatus('logoutUnconfirmed');
     } finally {
       setBusy(false);
     }
   };
 
   const renderApp = ({ item }: { item: CatalogApp }) => {
-    const product = signedIn ? products[item.slug] : undefined;
-    return <View style={styles.card}>
+    const product = signedIn && item.phase === 1 ? products[item.slug] : undefined;
+    return <Pressable style={styles.card} accessibilityRole="button"
+      onPress={() => router.push({ pathname: "/module/[slug]", params: { slug: item.slug } })}>
       <Text style={styles.emoji}>{item.icon}</Text>
       <Text style={styles.name}>{item.name}</Text>
-      <Text style={styles.muted}>{item.description}</Text>
-      <Text style={styles.muted}>{product === 'active' ? 'Access active' : product === 'none' ? 'Subscription required' : 'Coming Soon'}</Text>
-    </View>;
+      <Text style={styles.muted}>{t(item.slug)}</Text>
+      <Text style={styles.muted}>{t(product === 'active' ? 'accessActive' : product === 'none' ? 'subscription' : 'comingSoon')}</Text>
+    </Pressable>;
   };
 
-  return <View style={styles.root}>
-    <Text style={styles.title}>MYOPS Mobile</Text><Text style={styles.subtitle}>One account. Your operations.</Text>
-    <Text style={styles.notice}>{status}</Text>
-    <View style={styles.actions}>
-      <Pressable disabled={busy} accessibilityRole="button" onPress={signIn} style={styles.button}><Text style={styles.buttonText}>Login with MYOPS</Text></Pressable>
-      <Pressable disabled={busy} accessibilityRole="button" onPress={signOut} style={styles.button}><Text style={styles.buttonText}>Logout</Text></Pressable>
+  return <SafeAreaView style={styles.root}>
+    <Text style={styles.title}>MYOPS Mobile</Text>
+    <View style={styles.languages} accessibilityLabel={t('language')}>
+      {(Object.keys(languages) as Locale[]).map(value =>
+        <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: locale === value }}
+          onPress={() => selectLanguage(value)} style={[styles.language, locale === value && styles.selectedLanguage]}>
+          <Text style={styles.languageText}>{languages[value]}</Text>
+        </Pressable>
+      )}
     </View>
-    <Text style={styles.notice}>{signedIn ? 'Signed in.' : 'Guest browsing.'} Trials and subscriptions are managed securely by MYOPS. App access requires server-side entitlement checks.</Text>
+    <Text style={styles.notice}>{t(status)}</Text>
+    <View style={styles.actions}>
+      <Pressable disabled={busy} accessibilityRole="button" onPress={signIn} style={styles.button}><Text style={styles.buttonText}>{t('signIn')}</Text></Pressable>
+      <Pressable disabled={busy} accessibilityRole="button" onPress={signOut} style={styles.button}><Text style={styles.buttonText}>{t('logout')}</Text></Pressable>
+    </View>
     <FlatList data={catalog} keyExtractor={item => item.slug} numColumns={2} renderItem={renderApp} contentContainerStyle={{ paddingBottom: 30 }} />
-  </View>;
+  </SafeAreaView>;
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#F5F7FC', paddingTop: 55, paddingHorizontal: 16 },
+  root: { flex: 1, backgroundColor: '#F5F7FC', paddingHorizontal: 16 },
   title: { fontSize: 28, fontWeight: '800', color: '#303F94' },
-  subtitle: { fontSize: 16, marginTop: 8, color: '#52617C' },
+  languages: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
+  language: { padding: 10, borderRadius: 8, backgroundColor: '#fff' },
+  selectedLanguage: { backgroundColor: '#DCE4FF' },
+  languageText: { color: '#303F94' },
   notice: { marginVertical: 12, color: '#596579' },
   actions: { flexDirection: 'row', gap: 8 },
   button: { backgroundColor: '#303F94', padding: 12, borderRadius: 10, flex: 1, alignItems: 'center' },

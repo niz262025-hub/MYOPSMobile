@@ -28,6 +28,12 @@
         "EXPO_PUBLIC_MYOPS_AUTH_BASE_URL": "https://southerndotcom-website-git-fix-stagi-3dae88-mohd-syaiful-nizam1.vercel.app"
       }
     },
+    "preview-ios-simulator": {
+      "extends": "preview",
+      "ios": {
+        "simulator": true
+      }
+    },
     "production": {
       "distribution": "store",
       "android": {
