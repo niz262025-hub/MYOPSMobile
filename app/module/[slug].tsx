@@ -1,28 +1,36 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLanguage } from '../../src/language';
 import React from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { catalog } from '../../src/catalog';
+import { DraftScreen } from '../../src/preview/DraftScreen';
+import { getDraftForm } from '../../src/preview/drafts';
 
 export default function ModuleScreen() {
   const { t } = useLanguage();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const module = catalog.find(item => item.slug === slug);
 
+  const form = __DEV__ && module ? getDraftForm(module.slug) : undefined;
+
   return <SafeAreaView style={styles.root}>
-    <Pressable accessibilityRole="button" onPress={() => router.dismissTo('/')}><Text style={styles.back}>‹ {t('back')}</Text></Pressable>
-    <Text style={styles.title}>{module?.name ?? t('moduleUnavailable')}</Text>
-    {module && <>
-      <Text style={styles.body}>{t(module.slug)}</Text>
-      <Text style={styles.body}>{t('comingSoon')}</Text>
-      <Text style={styles.body}>{t('moduleDetails')}</Text>
-    </>}
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <Pressable accessibilityRole="button" onPress={() => router.dismissTo('/')}><Text style={styles.back}>‹ {t('back')}</Text></Pressable>
+      <Text style={styles.title}>{module?.name ?? t('moduleUnavailable')}</Text>
+      {module && <>
+        <Text style={styles.body}>{t(module.slug)}</Text>
+        <Text style={styles.body}>{t('comingSoon')}</Text>
+        <Text style={styles.body}>{t('moduleDetails')}</Text>
+      </>}
+      {form && <DraftScreen key={module?.slug} form={form} />}
+    </ScrollView>
   </SafeAreaView>;
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#F5F7FC', paddingTop: 16, paddingHorizontal: 24 },
+  root: { flex: 1, backgroundColor: '#F5F7FC' },
+  content: { paddingTop: 16, paddingHorizontal: 24, paddingBottom: 24 },
   back: { color: '#303F94', fontSize: 17, fontWeight: '700', marginBottom: 28 },
   title: { color: '#303F94', fontSize: 28, fontWeight: '800' },
   body: { color: '#52617C', fontSize: 16, lineHeight: 24, marginTop: 18 },
