@@ -2,7 +2,8 @@ import { useLanguage } from '../language';
 import { WorkspaceFilters, emptyFilters } from './WorkspaceFilters';
 import { filterWorkspace } from './workspace-tools';
 import { workspaceCopy } from './workspace-copy';
-import { SamplePacking } from './SamplePacking';
+import { FinanceOperations } from './FinanceOperations';
+import { FlowOperations, HrOperations, PsOperations } from './ModuleOperations';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Button, StyleSheet, Text, View } from 'react-native';
 import { ReferencePreview, StockAdjustment, type StockMovement } from './OperationalPreview';
@@ -139,7 +140,10 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
   return <View style={styles.section}>
     <Text style={styles.text}>{label} · local sample workspace</Text>
     <ReferencePreview module={module} records={state.records} />
-    {module === 'opsps' && <SamplePacking />}
+    {module === 'opsfinance' && <FinanceOperations />}
+    {module === 'opsps' && <PsOperations />}
+    {module === 'opshr' && <HrOperations records={state.records} />}
+    {module === 'opsflow' && <FlowOperations />}
     {filterable && <WorkspaceFilters employee={module === 'opshr'} value={filters} onChange={setFilters} />}
     <Button title="Create sample" onPress={() => setPanel({ mode: 'create' })} />
     {state.records.length === 0 && <Text style={styles.text}>No sample records.</Text>}

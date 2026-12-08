@@ -4,7 +4,7 @@ import { useLanguage } from '../language';
 import { workspaceCopy } from './workspace-copy';
 import { canFinishSamplePacking } from './workspace-tools';
 
-export function SamplePacking() {
+export function SamplePacking({ onReady }: { onReady?: () => void } = {}) {
   const { locale } = useLanguage();
   const [state, setState] = useState<'waiting' | 'packing' | 'ready'>('waiting');
   const [packed, setPacked] = useState([false, false]);
@@ -15,7 +15,7 @@ export function SamplePacking() {
       {packed.map((done, index) => <Button key={index}
         title={`${workspaceCopy(locale, 'item')} ${index + 1} · ${done ? '✓' : '○'}`}
         onPress={() => setPacked(previous => previous.map((value, position) => position === index ? !value : value))} />)}
-      <Button title={workspaceCopy(locale, 'finishPacking')} disabled={!canFinishSamplePacking(packed)} onPress={() => setState('ready')} />
+      <Button title={workspaceCopy(locale, 'finishPacking')} disabled={!canFinishSamplePacking(packed)} onPress={() => { setState('ready'); onReady?.(); }} />
     </>}
     {state === 'ready' && <Text accessibilityLiveRegion="polite">{workspaceCopy(locale, 'ready')}</Text>}
   </View>;

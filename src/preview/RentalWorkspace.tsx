@@ -1,3 +1,6 @@
+import { sampleRentalTotals } from './local-operations';
+import { useLocalCopy } from './LocalPanels';
+import { saveSampleFile } from './sample-files';
 import { useLanguage } from '../language';
 import { workspaceCopy } from './workspace-copy';
 import { rentalTrialLimit, sampleDocumentText, sampleDocumentTransition, sampleDocumentUpload } from './document-lifecycle';
@@ -24,6 +27,7 @@ type Panel = { mode: 'list' | 'create' } | { mode: 'detail' | 'edit'; record: Re
 
 export function RentalWorkspace() {
   const { locale } = useLanguage();
+  const t = useLocalCopy();
   const [resource, setResource] = useState<RentalResource>('properties');
   const [records, setRecords] = useState(sampleRecords);
   const [panel, setPanel] = useState<Panel>({ mode: 'list' });
@@ -34,6 +38,7 @@ export function RentalWorkspace() {
   const [selectedFile, setSelectedFile] = useState(false);
   const [previewFile, setPreviewFile] = useState(false);
   const form = rentalForms[resource];
+  const totals = sampleRentalTotals(records);
   const back = () => {
     setSelectedFile(false);
     setPreviewFile(false);
@@ -46,6 +51,10 @@ export function RentalWorkspace() {
     <Text>Sample trial usage · {used}/{rentalTrialLimit} counted operations</Text>
     {!!fileMessage && <Text accessibilityLiveRegion="polite">{fileMessage}</Text> }
     {panel.mode === 'list' && <>
+      <Text accessibilityRole="header">{t('properties')} · {totals.properties}</Text>
+      <Text>{t('activeLeases')} · {totals.activeLeases}</Text>
+      <Text>{t('collected')} · RM {(totals.collectedCents / 100).toFixed(2)}</Text>
+      <Text>{t('openTickets')} · {totals.openTickets}</Text>
       <View style={styles.tabs}>
         {(Object.keys(labels) as RentalResource[]).map(key =>
           <Button key={key} title={labels[key]} disabled={key === resource} onPress={() => setResource(key)} />)}
@@ -76,6 +85,7 @@ export function RentalWorkspace() {
             setPanel({ mode: 'detail', record });
           }} />}
           {panel.record.values.state === 'pending' && <>
+            <Button title={t('edit')} onPress={() => setPanel({ mode: 'edit', record: panel.record })} />
             <Button title={selectedFile ? 'Sample text selected' : 'Select synthetic text file'} onPress={() => setSelectedFile(true)} />
             <Button title={workspaceCopy(locale, 'simulateFailure')} disabled={!selectedFile} onPress={() => {
               setFileMessage(workspaceCopy(locale, 'checkBeforeRetry'));
@@ -98,7 +108,17 @@ export function RentalWorkspace() {
           {panel.record.values.state === 'ready' && <Button title="Preview sample download" onPress={() => {
             if (sampleDocumentTransition('ready', 'download')) setPreviewFile(true);
           }} />}
-          {previewFile && <Text selectable>{sampleDocumentText}</Text>}
+          {previewFile && <>
+            <Text selectable>{sampleDocumentText}</Text>
+            <Button title={t('saveFile')} onPress={() => {
+              try {
+                saveSampleFile('myops-sample-rental.txt', sampleDocumentText);
+                setFileMessage(t('saved'));
+              } catch {
+                setFileMessage(t('failed'));
+              }
+            }} />
+          </>}
         </>
         : <Button title="Edit sample" onPress={() => setPanel({ mode: 'edit', record: panel.record })} />}
     </>}
