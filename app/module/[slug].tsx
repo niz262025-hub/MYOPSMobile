@@ -34,7 +34,7 @@ export default function ModuleScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F5F7FC' },
-  content: { paddingTop: 16, paddingHorizontal: 24, paddingBottom: 24 },
+  content: { paddingTop: 16, paddingHorizontal: 24, paddingBottom: 24, width: '100%', maxWidth: 760, alignSelf: 'center' },
   back: { color: '#303F94', fontSize: 17, fontWeight: '700', marginBottom: 28 },
   title: { color: '#303F94', fontSize: 28, fontWeight: '800' },
   body: { color: '#52617C', fontSize: 16, lineHeight: 24, marginTop: 18 },

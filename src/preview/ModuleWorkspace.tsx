@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Button, StyleSheet, Text, View } from 'react-native';
-import { ReferencePreview, StockAdjustment } from './OperationalPreview';
+import { ReferencePreview, StockAdjustment, type StockMovement } from './OperationalPreview';
 import { DraftScreen } from './DraftScreen';
 import { decodeModuleList, modulePreviews, prepareModuleRecord, type PreviewModule, type PreviewRecord } from './module-contracts';
 import type { DraftValues } from './drafts';
@@ -22,6 +22,7 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
   const { label, form, editable } = modulePreviews[module];
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [panel, setPanel] = useState<Panel>({ mode: 'list' });
+  const [movements, setMovements] = useState<Record<string, StockMovement[]>>({});
   const [notice, setNotice] = useState('');
   const [includeSample, setIncludeSample] = useState(true);
   const nextId = useRef(1);
@@ -88,6 +89,10 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
     </Text>)}
     {module === 'opsps' && <>
       <Text>Trip status · {panel.record.values.status ?? 'planning'}</Text>
+      {(!panel.record.values.status || panel.record.values.status === 'planning') && <Button title="Open sample trip" onPress={() => {
+        updateSample(panel.record, { status: 'open' });
+        setNotice('Sample trip opened.');
+      }} />}
       {panel.record.values.status !== 'closed' && <Button title="Close sample trip" onPress={() => {
         updateSample(panel.record, { status: 'closed' });
         setNotice('Sample trip closed.');
@@ -95,13 +100,18 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
     </>}
     {module === 'opsflow' && <StockAdjustment key={panel.record.id}
       stock={Number(panel.record.values.stock ?? 0)}
-      onAdjust={stock => updateSample(panel.record, { stock: String(stock) })} />}
+      movements={movements[panel.record.id] ?? []}
+      onAdjust={movement => {
+        const id = panel.record.id;
+        setMovements(current => ({ ...current, [id]: [...(current[id] ?? []), movement] }));
+        updateSample(panel.record, { stock: String(movement.stockAfter) });
+      }} />}
     {editable && <Button title="Edit sample" onPress={() => setPanel({ mode: 'edit', record: panel.record })} />}
   </View>;
 
   return <View style={styles.section}>
     <Text style={styles.text}>{label} · local sample workspace</Text>
-    <ReferencePreview module={module} />
+    <ReferencePreview module={module} records={state.records} />
     <Button title="Create sample" onPress={() => setPanel({ mode: 'create' })} />
     {state.records.length === 0 && <Text style={styles.text}>No sample records.</Text>}
     {state.records.map(record => <Button key={record.id}

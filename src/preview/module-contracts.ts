@@ -5,7 +5,9 @@ export const modulePreviews = {
     ...draftForms.opsfinance,
     fields: [{ key: 'type', label: 'Type (MONEY_IN or MONEY_OUT)' }, ...draftForms.opsfinance.fields],
   }, editable: false },
-  opsps: { label: 'Trips', form: draftForms.opsps, editable: true },
+  opsps: { label: 'Trips', form: { ...draftForms.opsps, fields: [...draftForms.opsps.fields,
+    { key: 'budget', label: 'Budget', kind: 'money', optional: true },
+  ] }, editable: true },
   opshr: { label: 'Employees', form: {
     ...draftForms.opshr,
     fields: [...draftForms.opshr.fields, { key: 'position', label: 'Position' },
@@ -45,7 +47,7 @@ export function prepareModuleRecord(module: PreviewModule, input: DraftValues, a
     case 'opsps':
       return { ok: true, values: v, payload: {
         name: v.name, destination: v.destination, trip_date: v.tripDate, notes: v.notes ?? '',
-        ...(editing ? {} : { status: 'planning', budget: 0 }),
+        budget: Number(v.budget ?? 0), ...(editing ? {} : { status: 'planning' }),
       } } as const;
     case 'opshr': {
       const errors: DraftValues = {};
@@ -77,7 +79,7 @@ function object(value: unknown): Record<string, unknown> | undefined {
 
 const responseFields: Record<PreviewModule, Record<string, string>> = {
   opsfinance: { type: 'transaction_type', date: 'transaction_date', amount: 'amount', description: 'description', reference: 'reference_no' },
-  opsps: { name: 'name', destination: 'destination', tripDate: 'trip_date', notes: 'notes' },
+  opsps: { name: 'name', destination: 'destination', tripDate: 'trip_date', notes: 'notes', budget: 'budget' },
   opshr: { code: 'code', name: 'name', email: 'email', department: 'department', position: 'position', startDate: 'startDate', status: 'status' },
   opsflow: { name: 'name', sku: 'sku', sellingPrice: 'sellingPrice', minStock: 'minStock', unit: 'unit' },
 };

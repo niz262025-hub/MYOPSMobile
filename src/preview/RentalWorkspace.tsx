@@ -1,3 +1,4 @@
+import { rentalTrialLimit, sampleDocumentText, sampleDocumentTransition, sampleDocumentUpload } from './document-lifecycle';
 import { useRef, useState } from 'react';
 import { Button, StyleSheet, Text, View } from 'react-native';
 import { DraftScreen } from './DraftScreen';
@@ -24,18 +25,30 @@ export function RentalWorkspace() {
   const [records, setRecords] = useState(sampleRecords);
   const [panel, setPanel] = useState<Panel>({ mode: 'list' });
   const nextId = useRef(10);
+  const [used, setUsed] = useState(0);
+  const [fileMessage, setFileMessage] = useState('');
+  const countedUploads = useRef(new Set<string>());
+  const [selectedFile, setSelectedFile] = useState(false);
+  const [previewFile, setPreviewFile] = useState(false);
   const form = rentalForms[resource];
-  const back = () => setPanel({ mode: 'list' });
+  const back = () => {
+    setSelectedFile(false);
+    setPreviewFile(false);
+    setFileMessage('');
+    setPanel({ mode: 'list' });
+  };
 
   return <View style={styles.section}>
     <Text>OpsRental · sample workspace</Text>
+    <Text>Sample trial usage · {used}/{rentalTrialLimit} counted operations</Text>
+    {!!fileMessage && <Text accessibilityLiveRegion="polite">{fileMessage}</Text> }
     {panel.mode === 'list' && <>
       <View style={styles.tabs}>
         {(Object.keys(labels) as RentalResource[]).map(key =>
           <Button key={key} title={labels[key]} disabled={key === resource} onPress={() => setResource(key)} />)}
       </View>
       <Text style={styles.heading}>{labels[resource]}</Text>
-      <Button title="Create sample" onPress={() => setPanel({ mode: 'create' })} />
+      <Button title="Create sample" disabled={resource !== 'documents' && used >= rentalTrialLimit} onPress={() => setPanel({ mode: 'create' })} />
       {records[resource].length === 0 && <Text>No sample records.</Text>}
       {records[resource].map(record => <Button key={record.id}
         title={record.values.name || record.values.title || record.values.filename || record.values.reference || record.id}
@@ -48,11 +61,38 @@ export function RentalWorkspace() {
       {form.fields.map(field => <Text key={field.key}>{field.label} · {panel.record.values[field.key] || '—'}</Text>)}
       {resource === 'payments' && panel.record.values.paid_at && <Text>Paid at · {panel.record.values.paid_at}</Text>}
       {resource === 'documents'
-        ? <><Text>Pending metadata · No file content is stored.</Text>
-          <Button title="Remove sample metadata" onPress={() => {
+        ? <>
+          <Text>Sample document state · {panel.record.values.state ?? 'pending'}</Text>
+          {panel.record.values.state === 'deleting' ? <Button title="Finish sample removal" onPress={() => {
             setRecords(current => ({ ...current, documents: current.documents.filter(row => row.id !== panel.record.id) }));
             back();
-          }} /></>
+          }} /> : <Button title="Remove sample document" onPress={() => {
+            const record = { ...panel.record, values: { ...panel.record.values, state: 'deleting' } };
+            setPreviewFile(false);
+            setRecords(current => ({ ...current, documents: current.documents.map(row => row.id === record.id ? record : row) }));
+            setPanel({ mode: 'detail', record });
+          }} />}
+          {panel.record.values.state === 'pending' && <>
+            <Button title={selectedFile ? 'Sample text selected' : 'Select synthetic text file'} onPress={() => setSelectedFile(true)} />
+            <Button title="Simulate upload" disabled={!selectedFile || used >= rentalTrialLimit} onPress={() => {
+              if (countedUploads.current.has(panel.record.id) || !sampleDocumentTransition('pending', 'upload')) return;
+              const { lease_id, property_id } = panel.record.values;
+              if (Boolean(lease_id) === Boolean(property_id)) return;
+              const file = sampleDocumentUpload(lease_id ? { lease_id } : { property_id });
+              const record = { ...panel.record, values: { ...panel.record.values, state: 'ready', filename: file.filename,
+                mime_type: file.mime_type, size: String(sampleDocumentText.length) } };
+              countedUploads.current.add(record.id);
+              setUsed(count => count + 1);
+              setRecords(current => ({ ...current, documents: current.documents.map(row => row.id === record.id ? record : row) }));
+              setFileMessage('Sample upload complete.');
+              setPanel({ mode: 'detail', record });
+            }} />
+          </>}
+          {panel.record.values.state === 'ready' && <Button title="Preview sample download" onPress={() => {
+            if (sampleDocumentTransition('ready', 'download')) setPreviewFile(true);
+          }} />}
+          {previewFile && <Text selectable>{sampleDocumentText}</Text>}
+        </>
         : <Button title="Edit sample" onPress={() => setPanel({ mode: 'edit', record: panel.record })} />}
     </>}
     {(panel.mode === 'create' || panel.mode === 'edit') && <>
@@ -69,6 +109,10 @@ export function RentalWorkspace() {
         }}
         validate={draft => prepareRentalRecord(resource, draft, records, panel.mode === 'edit' && panel.record.values.paid_at || new Date().toISOString())}
         onSave={values => {
+          if (panel.mode === 'create' && resource !== 'documents') {
+            if (used >= rentalTrialLimit) return;
+            setUsed(count => count + 1);
+          }
           const record = { id: panel.mode === 'edit' ? panel.record.id : rentalSampleId(nextId.current++), values };
           setRecords(current => ({
             ...current,
