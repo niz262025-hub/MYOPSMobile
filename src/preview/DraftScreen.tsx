@@ -10,11 +10,12 @@ const keyboards: Partial<Record<FieldKind, KeyboardTypeOptions>> = {
   nonnegativeInteger: 'number-pad',
 };
 
-export function DraftScreen({ form, initialValues = {}, validate, onSave }: {
+export function DraftScreen({ form, initialValues = {}, validate, onSave, choices }: {
   form: DraftForm;
   initialValues?: DraftValues;
   validate?: (draft: DraftValues) => DraftValidation;
   onSave?: (values: DraftValues) => void;
+  choices?: Record<string, readonly { value: string; label: string }[]>;
 }) {
   const [draft, setDraft] = useState<DraftValues>(initialValues);
   const [result, setResult] = useState<DraftValidation | null>(null);
@@ -63,20 +64,30 @@ export function DraftScreen({ form, initialValues = {}, validate, onSave }: {
     <Text style={styles.label}>Development preview. Use sample data only. Drafts are cleared when you leave.</Text>
     {form.fields.map(field => {
       const error = result?.ok === false ? result.errors[field.key] : undefined;
+      const options = choices?.[field.key];
+      const change = (value: string) => {
+        setDraft(current => ({ ...current, [field.key]: value }));
+        setResult(null);
+      };
       return <View key={field.key} style={styles.field}>
         <Text style={styles.label}>{field.label}{field.optional ? ' (optional)' : ''}</Text>
-        <TextInput
+        {options ? <View style={styles.actions}>
+          {(field.optional ? [{ label: 'None', value: '' }, ...options] : options).map(option =>
+            <Pressable key={option.value} accessibilityRole="button"
+              accessibilityState={{ selected: (draft[field.key] ?? '') === option.value }}
+              onPress={() => change(option.value)} style={styles.button}>
+              <Text style={styles.buttonText}>{(draft[field.key] ?? '') === option.value ? '✓ ' : ''}{option.label}</Text>
+            </Pressable>)}
+          {options.length === 0 && <Text style={styles.label}>Create a related sample record first.</Text>}
+        </View> : <TextInput
           accessibilityLabel={field.label}
           value={draft[field.key] ?? ''}
-          onChangeText={value => {
-            setDraft(current => ({ ...current, [field.key]: value }));
-            setResult(null);
-          }}
+          onChangeText={change}
           keyboardType={field.kind ? keyboards[field.kind] : undefined}
           autoCapitalize={field.kind === 'email' ? 'none' : undefined}
           multiline={field.multiline}
           style={[styles.input, field.multiline && styles.multiline]}
-        />
+        />}
         {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       </View>;
     })}

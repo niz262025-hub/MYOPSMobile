@@ -4,7 +4,7 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { catalog } from '../../src/catalog';
-import { DraftScreen } from '../../src/preview/DraftScreen';
+import { RentalWorkspace } from '../../src/preview/RentalWorkspace';
 import { ModuleWorkspace } from '../../src/preview/ModuleWorkspace';
 import { isPreviewModule } from '../../src/preview/module-contracts';
 import { getDraftForm } from '../../src/preview/drafts';
@@ -27,7 +27,7 @@ export default function ModuleScreen() {
       </>}
       {form && module && (isPreviewModule(module.slug)
         ? <ModuleWorkspace key={module.slug} module={module.slug} />
-        : <DraftScreen key={module.slug} form={form} />)}
+        : <RentalWorkspace key={module.slug} />)}
     </ScrollView>
   </SafeAreaView>;
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Button, StyleSheet, Text, View } from 'react-native';
+import { ReferencePreview, StockAdjustment } from './OperationalPreview';
 import { DraftScreen } from './DraftScreen';
 import { decodeModuleList, modulePreviews, prepareModuleRecord, type PreviewModule, type PreviewRecord } from './module-contracts';
 import type { DraftValues } from './drafts';
@@ -59,7 +60,10 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
           return duplicate ? { ok: false, errors: { [duplicate]: 'Already used in the sample list.' } } : result;
         }}
         onSave={values => {
-          const record = { id: editing?.id ?? `local-${nextId.current++}`, values };
+          const record = { id: editing?.id ?? `local-${nextId.current++}`, values: { ...editing?.values, ...values } };
+          for (const field of form.fields) {
+            if (!(field.key in values)) delete record.values[field.key];
+          }
           const records = editing ? state.records.map(row => row.id === record.id ? record : row) : [record, ...state.records];
           setState({ status: 'ready', records });
           setNotice(editing ? 'Sample changes saved.' : 'Sample record created.');
@@ -69,17 +73,35 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
     </View>;
   }
 
+  function updateSample(record: PreviewRecord, updates: DraftValues) {
+    const updated = { ...record, values: { ...record.values, ...updates } };
+    if (state.status !== 'ready') return;
+    setState({ status: 'ready', records: state.records.map(row => row.id === updated.id ? updated : row) });
+    setPanel({ mode: 'detail', record: updated });
+  }
+
   if (panel.mode === 'detail') return <View style={styles.section}>
     <Button title="Back to sample list" onPress={() => setPanel({ mode: 'list' })} />
     {notice ? <Text accessibilityLiveRegion="polite">{notice}</Text> : null}
     {form.fields.map(field => <Text key={field.key} style={styles.text}>
       {field.label} · {panel.record.values[field.key] || '—'}
     </Text>)}
+    {module === 'opsps' && <>
+      <Text>Trip status · {panel.record.values.status ?? 'planning'}</Text>
+      {panel.record.values.status !== 'closed' && <Button title="Close sample trip" onPress={() => {
+        updateSample(panel.record, { status: 'closed' });
+        setNotice('Sample trip closed.');
+      }} />}
+    </>}
+    {module === 'opsflow' && <StockAdjustment key={panel.record.id}
+      stock={Number(panel.record.values.stock ?? 0)}
+      onAdjust={stock => updateSample(panel.record, { stock: String(stock) })} />}
     {editable && <Button title="Edit sample" onPress={() => setPanel({ mode: 'edit', record: panel.record })} />}
   </View>;
 
   return <View style={styles.section}>
     <Text style={styles.text}>{label} · local sample workspace</Text>
+    <ReferencePreview module={module} />
     <Button title="Create sample" onPress={() => setPanel({ mode: 'create' })} />
     {state.records.length === 0 && <Text style={styles.text}>No sample records.</Text>}
     {state.records.map(record => <Button key={record.id}
