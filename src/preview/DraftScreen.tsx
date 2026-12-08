@@ -10,12 +10,17 @@ const keyboards: Partial<Record<FieldKind, KeyboardTypeOptions>> = {
   nonnegativeInteger: 'number-pad',
 };
 
-export function DraftScreen({ form }: { form: DraftForm }) {
-  const [draft, setDraft] = useState<DraftValues>({});
+export function DraftScreen({ form, initialValues = {}, validate, onSave }: {
+  form: DraftForm;
+  initialValues?: DraftValues;
+  validate?: (draft: DraftValues) => DraftValidation;
+  onSave?: (values: DraftValues) => void;
+}) {
+  const [draft, setDraft] = useState<DraftValues>(initialValues);
   const [result, setResult] = useState<DraftValidation | null>(null);
 
   function review() {
-    const validation = validateDraft(form, draft);
+    const validation = validate ? validate(draft) : validateDraft(form, draft);
     if (validation.ok && form === draftForms.opsrental) {
       const property = prepareRentalProperty(validation.values);
       if (!property.ok) {
@@ -37,6 +42,9 @@ export function DraftScreen({ form }: { form: DraftForm }) {
         </View>
       )}
       <View style={styles.actions}>
+        {onSave && <Pressable accessibilityRole="button" style={styles.button} onPress={() => onSave(result.values)}>
+          <Text style={styles.buttonText}>Save sample</Text>
+        </Pressable>}
         <Pressable accessibilityRole="button" style={styles.button} onPress={() => setResult(null)}>
           <Text style={styles.buttonText}>Edit draft</Text>
         </Pressable>
@@ -72,6 +80,7 @@ export function DraftScreen({ form }: { form: DraftForm }) {
         {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       </View>;
     })}
+    {result?.ok === false && result.errors.form && <Text accessibilityRole="alert" style={styles.error}>{result.errors.form}</Text>}
     <Pressable accessibilityRole="button" style={styles.button} onPress={review}>
       <Text style={styles.buttonText}>Review draft</Text>
     </Pressable>

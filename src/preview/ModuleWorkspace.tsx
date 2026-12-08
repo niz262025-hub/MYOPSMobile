@@ -1,0 +1,102 @@
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Button, StyleSheet, Text, View } from 'react-native';
+import { DraftScreen } from './DraftScreen';
+import { decodeModuleList, modulePreviews, prepareModuleRecord, type PreviewModule, type PreviewRecord } from './module-contracts';
+import type { DraftValues } from './drafts';
+
+type LoadState = { status: 'loading' | 'error' } | { status: 'ready'; records: PreviewRecord[] };
+type Panel = { mode: 'list' | 'create' } | { mode: 'detail' | 'edit'; record: PreviewRecord };
+
+const sampleAccounts = { businessId: 'sample-business', financialAccountId: 'sample-bank', ledgerAccountId: 'sample-ledger' };
+const sampleLists: Record<PreviewModule, unknown> = {
+  opsfinance: { transactions: [{ id: 'sample-transaction', transaction_type: 'MONEY_IN',
+    transaction_date: '2026-12-01', description: 'Sample sale', amount: '25.00', reference_no: 'DEMO-1' }] },
+  opsps: [{ id: 'sample-trip', name: 'Sample trip', destination: 'Example Mall', trip_date: '2026-12-01', notes: '' }],
+  opshr: { employees: [{ id: 'sample-employee', code: 'DEMO-1', name: 'Sample Employee', email: 'employee@example.invalid',
+    department: 'Operasi', position: 'Assistant', startDate: '2026-12-01', status: 'Aktif' }] },
+  opsflow: [{ id: 'sample-product', name: 'Sample product', sku: 'DEMO-1', sellingPrice: 25, minStock: 0, unit: 'pcs' }],
+};
+
+export function ModuleWorkspace({ module }: { module: PreviewModule }) {
+  const { label, form, editable } = modulePreviews[module];
+  const [state, setState] = useState<LoadState>({ status: 'loading' });
+  const [panel, setPanel] = useState<Panel>({ mode: 'list' });
+  const [notice, setNotice] = useState('');
+  const [includeSample, setIncludeSample] = useState(true);
+  const nextId = useRef(1);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        const empty = module === 'opsfinance' ? { transactions: [] } : module === 'opshr' ? { employees: [] } : [];
+        setState({ status: 'ready', records: decodeModuleList(module, includeSample ? sampleLists[module] : empty) });
+      } catch {
+        setState({ status: 'error' });
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [module, includeSample]);
+
+  if (state.status !== 'ready') return <View style={styles.section}>
+    {state.status === 'loading'
+      ? <ActivityIndicator accessibilityLabel="Loading sample records" />
+      : <Text accessibilityRole="alert">Sample records could not be loaded.</Text>}
+  </View>;
+
+  if (panel.mode === 'create' || panel.mode === 'edit') {
+    const editing = panel.mode === 'edit' ? panel.record : undefined;
+    return <View style={styles.section}>
+      <Button title="Back to sample list" onPress={() => setPanel({ mode: 'list' })} />
+      <DraftScreen form={form} initialValues={editing?.values}
+        validate={draft => {
+          const result = prepareModuleRecord(module, draft, sampleAccounts, Boolean(editing));
+          if (!result.ok) return result;
+          const normalized: DraftValues = result.values;
+          const duplicates = state.records.filter(record => record.id !== editing?.id);
+          const fields = module === 'opshr' ? ['code', 'email'] : module === 'opsflow' ? ['sku'] : [];
+          const duplicate = fields.find(key => duplicates.some(record =>
+            record.values[key]?.toLowerCase() === normalized[key]?.toLowerCase()));
+          return duplicate ? { ok: false, errors: { [duplicate]: 'Already used in the sample list.' } } : result;
+        }}
+        onSave={values => {
+          const record = { id: editing?.id ?? `local-${nextId.current++}`, values };
+          const records = editing ? state.records.map(row => row.id === record.id ? record : row) : [record, ...state.records];
+          setState({ status: 'ready', records });
+          setNotice(editing ? 'Sample changes saved.' : 'Sample record created.');
+          setPanel({ mode: 'detail', record });
+        }}
+      />
+    </View>;
+  }
+
+  if (panel.mode === 'detail') return <View style={styles.section}>
+    <Button title="Back to sample list" onPress={() => setPanel({ mode: 'list' })} />
+    {notice ? <Text accessibilityLiveRegion="polite">{notice}</Text> : null}
+    {form.fields.map(field => <Text key={field.key} style={styles.text}>
+      {field.label} · {panel.record.values[field.key] || '—'}
+    </Text>)}
+    {editable && <Button title="Edit sample" onPress={() => setPanel({ mode: 'edit', record: panel.record })} />}
+  </View>;
+
+  return <View style={styles.section}>
+    <Text style={styles.text}>{label} · local sample workspace</Text>
+    <Button title="Create sample" onPress={() => setPanel({ mode: 'create' })} />
+    {state.records.length === 0 && <Text style={styles.text}>No sample records.</Text>}
+    {state.records.map(record => <Button key={record.id}
+      title={record.values.name || record.values.description || record.values.reference || record.id}
+      onPress={() => {
+        setNotice('');
+        setPanel({ mode: 'detail', record });
+      }} />)}
+    {includeSample && state.records.length === 1 && !state.records[0].id.startsWith('local-') &&
+      <Button title="Start with empty sample list" onPress={() => {
+        setState({ status: 'loading' });
+        setIncludeSample(false);
+      }} />}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  section: { gap: 12, marginTop: 20 },
+  text: { color: '#3E4961', fontSize: 16 },
+});
