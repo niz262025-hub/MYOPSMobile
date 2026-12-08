@@ -1,3 +1,5 @@
+import { useLanguage } from '../language';
+import { previewField, previewValidation } from './legacy-copy';
 import { useLocalCopy } from './LocalPanels';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
@@ -19,6 +21,7 @@ export function DraftScreen({ form, initialValues = {}, validate, onSave, choice
   choices?: Record<string, readonly { value: string; label: string }[]>;
 }) {
   const t = useLocalCopy();
+  const { locale } = useLanguage();
   const [draft, setDraft] = useState<DraftValues>(initialValues);
   const [result, setResult] = useState<DraftValidation | null>(null);
 
@@ -40,7 +43,7 @@ export function DraftScreen({ form, initialValues = {}, validate, onSave, choice
       <Text style={styles.label}>{t('localValidated')}</Text>
       {form.fields.filter(field => result.values[field.key]).map(field =>
         <View key={field.key} style={styles.field}>
-          <Text style={styles.label}>{field.label}</Text>
+          <Text style={styles.label}>{previewField(locale, field.key, field.label)}</Text>
           <Text style={styles.value}>{result.values[field.key]}</Text>
         </View>
       )}
@@ -72,9 +75,9 @@ export function DraftScreen({ form, initialValues = {}, validate, onSave, choice
         setResult(null);
       };
       return <View key={field.key} style={styles.field}>
-        <Text style={styles.label}>{field.label}{field.optional ? ' (optional)' : ''}</Text>
+        <Text style={styles.label}>{previewField(locale, field.key, field.label)}{field.optional ? ' (' + t('optional') + ')' : ''}</Text>
         {options ? <View style={styles.actions}>
-          {(field.optional ? [{ label: 'None', value: '' }, ...options] : options).map(option =>
+          {(field.optional ? [{ label: t('none'), value: '' }, ...options] : options).map(option =>
             <Pressable key={option.value} accessibilityRole="button"
               accessibilityState={{ selected: (draft[field.key] ?? '') === option.value }}
               onPress={() => change(option.value)} style={styles.button}>
@@ -82,7 +85,7 @@ export function DraftScreen({ form, initialValues = {}, validate, onSave, choice
             </Pressable>)}
           {options.length === 0 && <Text style={styles.label}>Create a related sample record first.</Text>}
         </View> : <TextInput
-          accessibilityLabel={field.label}
+          accessibilityLabel={previewField(locale, field.key, field.label)}
           value={draft[field.key] ?? ''}
           onChangeText={change}
           keyboardType={field.kind ? keyboards[field.kind] : undefined}
@@ -90,10 +93,10 @@ export function DraftScreen({ form, initialValues = {}, validate, onSave, choice
           multiline={field.multiline}
           style={[styles.input, field.multiline && styles.multiline]}
         />}
-        {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+        {error && <Text accessibilityRole="alert" style={styles.error}>{previewValidation(locale, error, t('invalid'))}</Text>}
       </View>;
     })}
-    {result?.ok === false && result.errors.form && <Text accessibilityRole="alert" style={styles.error}>{result.errors.form}</Text>}
+    {result?.ok === false && result.errors.form && <Text accessibilityRole="alert" style={styles.error}>{previewValidation(locale, result.errors.form, t('invalid'))}</Text>}
     <Pressable accessibilityRole="button" style={styles.button} onPress={review}>
       <Text style={styles.buttonText}>{t('reviewDraft')}</Text>
     </Pressable>

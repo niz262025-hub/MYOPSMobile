@@ -1,3 +1,4 @@
+import { useLocalCopy } from './LocalPanels';
 import { useLanguage } from '../language';
 import { workspaceCopy } from './workspace-copy';
 import { useState } from 'react';
@@ -10,6 +11,7 @@ const rm = (cents: number) => 'RM ' + (cents / 100).toFixed(2);
 
 export function ReferencePreview({ module, records }: { module: PreviewModule; records: PreviewRecord[] }) {
   const { locale } = useLanguage();
+  const t = useLocalCopy();
   const [visible, setVisible] = useState(false);
   if (module !== 'opsfinance' && module !== 'opshr') return null;
   const label = module === 'opsfinance' ? 'Sample accounts and reports' : 'Sample HR reports';
@@ -21,15 +23,15 @@ export function ReferencePreview({ module, records }: { module: PreviewModule; r
       <Text>Financial accounts · sample opening balances</Text>
       <Text>Sample bank · RM 500.00</Text>
       <Text>Sample cash · RM 100.00</Text>
-      <Text>Trial balance · Debit {rm(finance.debit)} · Credit {rm(finance.credit)}</Text>
-      <Text>Profit and loss · Income {rm(finance.income)} · Expenses {rm(finance.expenses)} · Net {rm(finance.net)}</Text>
-      <Text>Balance sheet · Assets {rm(finance.assets)} · Liabilities RM 0.00 · Equity {rm(finance.equity)}</Text>
+      <Text>{t('trialBalance')} · {t('debit')} {rm(finance.debit)} · {t('credit')} {rm(finance.credit)}</Text>
+      <Text>{t('profitLoss')} · {t('income')} {rm(finance.income)} · {t('expenses')} {rm(finance.expenses)} · {t('net')} {rm(finance.net)}</Text>
+      <Text>{t('balanceSheet')} · {t('assets')} {rm(finance.assets)} · {t('liabilities')} RM 0.00 · {t('equity')} {rm(finance.equity)}</Text>
       <Text>{workspaceCopy(locale, 'statement')}</Text>
       <Text>{rm(finance.ledger.filter(line => line.account === 'Cash')
         .reduce((balance, line) => balance + line.debit - line.credit, 0))}</Text>
-      <Text>General ledger</Text>
+      <Text>{t('generalLedger')}</Text>
       {finance.ledger.map((line, index) =>
-        <Text key={index}>{line.account} · Debit {rm(line.debit)} · Credit {rm(line.credit)}</Text>)}
+        <Text key={index}>{line.account} · {t('debit')} {rm(line.debit)} · {t('credit')} {rm(line.credit)}</Text>)}
     </> : <>
       <Text>Employees · {hr.employees} · Active · {hr.active}</Text>
       <Text>{workspaceCopy(locale, 'netPayroll')} · {rm(350_000 + 25_000 - 12_000)}</Text>

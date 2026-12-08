@@ -1,3 +1,4 @@
+import { previewField } from './legacy-copy';
 import { sampleRentalTotals } from './local-operations';
 import { findRentalFixture, fixtureBytes, rentalFixtures, type RentalFixture } from './rental-fixtures';
 import { Segment, useLocalCopy } from './LocalPanels';
@@ -72,7 +73,7 @@ export function RentalWorkspace() {
       <Button title={t('sampleList')} onPress={back} />
       <Text style={styles.heading}>{form.title}</Text>
       <Text selectable>{panel.record.id}</Text>
-      {form.fields.map(field => <Text key={field.key}>{field.label} · {panel.record.values[field.key] || '—'}</Text>)}
+      {form.fields.map(field => <Text key={field.key}>{previewField(locale, field.key, field.label)} · {panel.record.values[field.key] || '—'}</Text>)}
       {resource === 'payments' && panel.record.values.paid_at && <Text>Paid at · {panel.record.values.paid_at}</Text>}
       {resource === 'documents'
         ? <>

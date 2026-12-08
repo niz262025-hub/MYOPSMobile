@@ -1,3 +1,4 @@
+import { ProductMedia, type ProductMediaChoice } from './ProductMedia';
 import { useState } from 'react';
 import { Text } from 'react-native';
 import { LocalButton, LocalInput, LocalPanel, Segment, useLocalCopy } from './LocalPanels';
@@ -23,6 +24,7 @@ export function PsOperations() {
   const [tripId, setTripId] = useState(sampleProducts[0].tripId);
   const [variantId, setVariantId] = useState('small');
   const [products, setProducts] = useState(sampleProducts);
+  const [media, setMedia] = useState<Record<string, ProductMediaChoice>>({});
   const [orders, setOrders] = useState(sampleOrders);
   const [orderId, setOrderId] = useState('');
   const [requested, setRequested] = useState('1');
@@ -74,6 +76,7 @@ export function PsOperations() {
           setEdit(undefined); setResult('savedSample');
         }} />
       </>}
+      <ProductMedia value={media[product.id] ?? {}} onChange={value => setMedia(current => ({ ...current, [product.id]: value }))} />
       {result && <Text accessibilityLiveRegion="polite">{t(result)}</Text>}
     </>}
     {tab !== 'products' && <>

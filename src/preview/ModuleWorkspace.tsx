@@ -1,3 +1,4 @@
+import { previewField } from './legacy-copy';
 import { useLocalCopy } from './LocalPanels';
 import { InventoryDocuments } from './InventoryDocuments';
 import { useLanguage } from '../language';
@@ -104,7 +105,7 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
     <Button title={t('sampleList')} onPress={() => { setConfirmArchive(false); setPanel({ mode: 'list' }); }} />
     {notice ? <Text accessibilityLiveRegion="polite">{notice}</Text> : null}
     {form.fields.map(field => <Text key={field.key} style={styles.text}>
-      {field.label} · {panel.record.values[field.key] || '—'}
+      {previewField(locale, field.key, field.label)} · {panel.record.values[field.key] || '—'}
     </Text>)}
     {module === 'opsps' && <>
       <Text>Trip status · {panel.record.values.status ?? 'planning'}</Text>
