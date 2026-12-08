@@ -1,3 +1,4 @@
+import { financeReportKinds, sampleReportCsv, type FinanceReportKind } from './final-operations';
 import { useState } from 'react';
 import { Text } from 'react-native';
 import { LocalButton, LocalInput, LocalPanel, Segment, useLocalCopy } from './LocalPanels';
@@ -11,6 +12,7 @@ export function FinanceOperations() {
   const t = useLocalCopy();
   const [tab, setTab] = useState<'statement' | 'accounts' | 'reconciliation'>('statement');
   const [account, setAccount] = useState('bank');
+  const [report, setReport] = useState<FinanceReportKind>('trialBalance');
   const [from, setFrom] = useState('2026-12-01');
   const [to, setTo] = useState('2026-12-08');
   const [accounts, setAccounts] = useState([{ id: 'bank', label: '' }, { id: 'cash', label: '' }]);
@@ -38,6 +40,11 @@ export function FinanceOperations() {
         } catch {
           setNotice('failed');
         }
+      }} />
+      <Segment items={financeReportKinds.map(key => ({ key, label: t(key) }))} value={report} onChange={setReport} />
+      <LocalButton title={t('export') + ' · ' + t(report)} onPress={() => {
+        try { saveSampleFile('myops-sample-report.csv', sampleReportCsv(report)); setNotice('saved'); }
+        catch { setNotice('failed'); }
       }} />
     </>}
     {tab === 'accounts' && <>

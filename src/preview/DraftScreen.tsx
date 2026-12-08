@@ -1,3 +1,4 @@
+import { useLocalCopy } from './LocalPanels';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 import { prepareRentalProperty } from './rental-property';
@@ -17,6 +18,7 @@ export function DraftScreen({ form, initialValues = {}, validate, onSave, choice
   onSave?: (values: DraftValues) => void;
   choices?: Record<string, readonly { value: string; label: string }[]>;
 }) {
+  const t = useLocalCopy();
   const [draft, setDraft] = useState<DraftValues>(initialValues);
   const [result, setResult] = useState<DraftValidation | null>(null);
 
@@ -35,7 +37,7 @@ export function DraftScreen({ form, initialValues = {}, validate, onSave, choice
   if (result?.ok) {
     return <View style={styles.form}>
       <Text style={styles.title}>Review {form.title.toLowerCase()}</Text>
-      <Text style={styles.label}>Validated locally. Use sample data only.</Text>
+      <Text style={styles.label}>{t('localValidated')}</Text>
       {form.fields.filter(field => result.values[field.key]).map(field =>
         <View key={field.key} style={styles.field}>
           <Text style={styles.label}>{field.label}</Text>
@@ -44,16 +46,16 @@ export function DraftScreen({ form, initialValues = {}, validate, onSave, choice
       )}
       <View style={styles.actions}>
         {onSave && <Pressable accessibilityRole="button" style={styles.button} onPress={() => onSave(result.values)}>
-          <Text style={styles.buttonText}>Save sample</Text>
+          <Text style={styles.buttonText}>{t('saveDraft')}</Text>
         </Pressable>}
         <Pressable accessibilityRole="button" style={styles.button} onPress={() => setResult(null)}>
-          <Text style={styles.buttonText}>Edit draft</Text>
+          <Text style={styles.buttonText}>{t('edit')}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" style={styles.button} onPress={() => {
           setDraft({});
           setResult(null);
         }}>
-          <Text style={styles.buttonText}>Clear draft</Text>
+          <Text style={styles.buttonText}>{t('clearDraft')}</Text>
         </Pressable>
       </View>
     </View>;
@@ -61,7 +63,7 @@ export function DraftScreen({ form, initialValues = {}, validate, onSave, choice
 
   return <View style={styles.form}>
     <Text style={styles.title}>{form.title}</Text>
-    <Text style={styles.label}>Development preview. Use sample data only. Drafts are cleared when you leave.</Text>
+    <Text style={styles.label}>{t('localDraft')}</Text>
     {form.fields.map(field => {
       const error = result?.ok === false ? result.errors[field.key] : undefined;
       const options = choices?.[field.key];
@@ -93,7 +95,7 @@ export function DraftScreen({ form, initialValues = {}, validate, onSave, choice
     })}
     {result?.ok === false && result.errors.form && <Text accessibilityRole="alert" style={styles.error}>{result.errors.form}</Text>}
     <Pressable accessibilityRole="button" style={styles.button} onPress={review}>
-      <Text style={styles.buttonText}>Review draft</Text>
+      <Text style={styles.buttonText}>{t('reviewDraft')}</Text>
     </Pressable>
   </View>;
 }

@@ -1,3 +1,5 @@
+import { useLocalCopy } from './LocalPanels';
+import { InventoryDocuments } from './InventoryDocuments';
 import { useLanguage } from '../language';
 import { WorkspaceFilters, emptyFilters } from './WorkspaceFilters';
 import { filterWorkspace } from './workspace-tools';
@@ -26,6 +28,7 @@ const sampleLists: Record<PreviewModule, unknown> = {
 
 export function ModuleWorkspace({ module }: { module: PreviewModule }) {
   const { locale } = useLanguage();
+  const t = useLocalCopy();
   const [filters, setFilters] = useState(emptyFilters);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -64,7 +67,7 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
   if (panel.mode === 'create' || panel.mode === 'edit') {
     const editing = panel.mode === 'edit' ? panel.record : undefined;
     return <View style={styles.section}>
-      <Button title="Back to sample list" onPress={() => setPanel({ mode: 'list' })} />
+      <Button title={t('sampleList')} onPress={() => setPanel({ mode: 'list' })} />
       <DraftScreen form={form} initialValues={editing?.values}
         validate={draft => {
           const result = prepareModuleRecord(module, draft, sampleAccounts, Boolean(editing));
@@ -98,7 +101,7 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
   }
 
   if (panel.mode === 'detail') return <View style={styles.section}>
-    <Button title="Back to sample list" onPress={() => { setConfirmArchive(false); setPanel({ mode: 'list' }); }} />
+    <Button title={t('sampleList')} onPress={() => { setConfirmArchive(false); setPanel({ mode: 'list' }); }} />
     {notice ? <Text accessibilityLiveRegion="polite">{notice}</Text> : null}
     {form.fields.map(field => <Text key={field.key} style={styles.text}>
       {field.label} · {panel.record.values[field.key] || '—'}
@@ -130,7 +133,7 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
       }} />
       <Button title={workspaceCopy(locale, 'cancel')} onPress={() => setConfirmArchive(false)} />
     </View> : <Button title={workspaceCopy(locale, 'archive')} onPress={() => setConfirmArchive(true)} />)}
-    {editable && <Button title="Edit sample" onPress={() => setPanel({ mode: 'edit', record: panel.record })} />}
+    {editable && <Button title={t('edit')} onPress={() => setPanel({ mode: 'edit', record: panel.record })} />}
   </View>;
 
   const filterable = module === 'opshr' || module === 'opsflow';
@@ -143,10 +146,10 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
     {module === 'opsfinance' && <FinanceOperations />}
     {module === 'opsps' && <PsOperations />}
     {module === 'opshr' && <HrOperations records={state.records} />}
-    {module === 'opsflow' && <FlowOperations />}
+    {module === 'opsflow' && <><FlowOperations /><InventoryDocuments /></>}
     {filterable && <WorkspaceFilters employee={module === 'opshr'} value={filters} onChange={setFilters} />}
-    <Button title="Create sample" onPress={() => setPanel({ mode: 'create' })} />
-    {state.records.length === 0 && <Text style={styles.text}>No sample records.</Text>}
+    <Button title={t('createSample')} onPress={() => setPanel({ mode: 'create' })} />
+    {state.records.length === 0 && <Text style={styles.text}>{t('empty')}</Text>}
     {state.records.length > 0 && visible.length === 0 && <Text>{workspaceCopy(locale, 'noMatches')}</Text>}
     {visible.map(record => <Button key={record.id}
       title={record.values.name || record.values.description || record.values.reference || record.id}

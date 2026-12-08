@@ -1,42 +1,96 @@
 import { useState } from 'react';
 import { Text } from 'react-native';
 import { LocalButton, LocalInput, LocalPanel, Segment, useLocalCopy } from './LocalPanels';
-import { SamplePacking } from './SamplePacking';
+import { canFinishSamplePacking } from './workspace-tools';
+import { editTripProduct, type TripProduct } from './final-operations';
 import { changeSampleInventory, isSampleStockAvailable, samplePayroll } from './local-operations';
 import type { LocalKey } from './local-copy';
 import type { PreviewRecord } from './module-contracts';
 
+const sampleProducts: TripProduct[] = [1, 2].map(number => ({
+  id: 'SKU-DEMO-0' + number, tripId: 'TRIP-DEMO-0' + number, name: 'SKU-DEMO-0' + number,
+  category: 'Clothing', description: '', costPrice: '10', sellingPrice: '20', status: 'ready',
+  variants: [{ id: 'small', size: 'S', stock: 2 }, { id: 'medium', size: 'M', stock: 5 }],
+}));
+type SampleOrder = { id: string; tripId: string; phase: 'queued' | 'packing' | 'packed' | 'shipped'; items: boolean[] };
+const sampleOrders: SampleOrder[] = [1, 2, 3].map(number => ({
+  id: 'ORDER-DEMO-0' + number, tripId: 'TRIP-DEMO-0' + (number === 3 ? 2 : 1), phase: 'queued', items: [false, false],
+}));
+
 export function PsOperations() {
   const t = useLocalCopy();
   const [tab, setTab] = useState<'products' | 'orders' | 'shipping'>('products');
-  const [variant, setVariant] = useState<'S' | 'M'>('S');
+  const [tripId, setTripId] = useState(sampleProducts[0].tripId);
+  const [variantId, setVariantId] = useState('small');
+  const [products, setProducts] = useState(sampleProducts);
+  const [orders, setOrders] = useState(sampleOrders);
+  const [orderId, setOrderId] = useState('');
   const [requested, setRequested] = useState('1');
   const [result, setResult] = useState<LocalKey>();
-  const [state, setState] = useState<'queued' | 'packed' | 'shipped'>('queued');
-  const stock = variant === 'S' ? 2 : 5;
+  const [edit, setEdit] = useState<Parameters<typeof editTripProduct>[2]>();
+  const product = products.find(row => row.tripId === tripId)!;
+  const variant = product.variants.find(row => row.id === variantId)!;
+  const queue = orders.filter(row => row.tripId === tripId);
+  const order = queue.find(row => row.id === orderId) ?? queue[0];
+
+  function updateOrder(next: SampleOrder) {
+    setOrders(current => current.map(row => row.id === next.id ? next : row));
+  }
+
   return <LocalPanel title="OpsPS">
+    <Segment items={sampleProducts.map(row => ({ key: row.tripId, label: row.tripId }))} value={tripId}
+      onChange={value => { setTripId(value); setOrderId(''); setEdit(undefined); setResult(undefined); }} />
     <Segment items={(['products', 'orders', 'shipping'] as const).map(key => ({ key, label: t(key) }))}
       value={tab} onChange={setTab} />
     {tab === 'products' && <>
-      <Text>DEMO-TRIP-01 · SKU-DEMO-01</Text>
-      <Segment items={[{ key: 'S', label: 'S' }, { key: 'M', label: 'M' }]} value={variant}
-        onChange={value => { setVariant(value); setResult(undefined); }} />
-      <Text>{t('stock')} · {stock}</Text>
+      <Text>{product.name} · {product.category} · RM {product.sellingPrice}</Text>
+      <Segment items={product.variants.map(row => ({ key: row.id, label: row.size }))} value={variantId}
+        onChange={value => { setVariantId(value); setEdit(undefined); setResult(undefined); }} />
+      <Text>{t('stock')} · {variant.stock}</Text>
       <LocalInput title={t('quantity')} value={requested} onChange={value => { setRequested(value); setResult(undefined); }} numeric />
       <LocalButton title={t('checkStock')} onPress={() => setResult(
         !/^\d+$/.test(requested.trim()) || Number(requested) < 1 ? 'invalid'
-          : isSampleStockAvailable(stock, Number(requested)) ? 'available' : 'unavailable',
+          : isSampleStockAvailable(variant.stock, Number(requested)) ? 'available' : 'unavailable',
       )} />
+      <LocalButton title={t('edit')} onPress={() => {
+        setEdit({ name: product.name, description: product.description, costPrice: product.costPrice,
+          sellingPrice: product.sellingPrice, size: variant.size, stock: String(variant.stock),
+          category: product.category, status: product.status });
+        setResult(undefined);
+      }} />
+      {edit && <>
+        <Segment items={([{ key: 'Clothing', label: t('clothing') }, { key: 'Shoes', label: t('shoes') },
+          { key: 'Other', label: t('other') }] as const)} value={edit.category ?? product.category}
+          onChange={category => setEdit({ ...edit, category })} />
+        <Segment items={([{ key: 'ready', label: t('readyStock') }, { key: 'preorder', label: t('preorder') }] as const)}
+          value={edit.status ?? product.status} onChange={status => setEdit({ ...edit, status })} />
+        {(['name', 'description', 'costPrice', 'sellingPrice', 'size', 'stock'] as const).map(key =>
+          <LocalInput key={key} title={t(key === 'costPrice' ? 'cost' : key === 'sellingPrice' ? 'unitPrice' : key)}
+            value={edit[key]} onChange={value => setEdit({ ...edit, [key]: value })} />)}
+        <LocalButton title={t('save')} onPress={() => {
+          const updated = editTripProduct(product, variantId, edit);
+          if (!updated) { setResult('invalid'); return; }
+          setProducts(current => current.map(row => row.id === updated.id ? updated : row));
+          setEdit(undefined); setResult('savedSample');
+        }} />
+      </>}
       {result && <Text accessibilityLiveRegion="polite">{t(result)}</Text>}
     </>}
-    {tab === 'orders' && <>
-      <Text>ORDER-DEMO-01</Text>
-      {state === 'queued' ? <SamplePacking onReady={() => setState('packed')} /> : <Text>{t(state === 'shipped' ? 'shipped' : 'ready')}</Text>}
-    </>}
-    {tab === 'shipping' && <>
-      {state === 'queued' ? <Text>{t('empty')}</Text> : <Text>ORDER-DEMO-01</Text>}
-      <LocalButton title={t('dispatch')} disabled={state !== 'packed'} onPress={() => setState('shipped')} />
-      {state === 'shipped' && <Text accessibilityLiveRegion="polite">{t('tracking')} · DEMO-TRACK-01</Text>}
+    {tab !== 'products' && <>
+      <Segment items={queue.map(row => ({ key: row.id, label: row.id }))} value={order.id} onChange={setOrderId} />
+      {tab === 'orders' && <>
+        {order.phase === 'queued' && <LocalButton title={t('pack')} onPress={() => updateOrder({ ...order, phase: 'packing' })} />}
+        {order.phase === 'packing' && <>
+          {order.items.map((done, index) => <LocalButton key={index} title={`${t('quantity')} ${index + 1} · ${done ? '✓' : '○'}`}
+            onPress={() => updateOrder({ ...order, items: order.items.map((value, i) => i === index ? !value : value) })} />)}
+          <LocalButton title={t('complete')} disabled={!canFinishSamplePacking(order.items)}
+            onPress={() => { if (canFinishSamplePacking(order.items)) updateOrder({ ...order, phase: 'packed' }); }} />
+        </>}
+        {order.phase === 'packed' && <Text>{t('ready')}</Text>}
+      </>}
+      {tab === 'shipping' && <LocalButton title={t('dispatch')} disabled={order.phase !== 'packed'}
+        onPress={() => { if (order.phase === 'packed') updateOrder({ ...order, phase: 'shipped' }); }} />}
+      {order.phase === 'shipped' && <Text accessibilityLiveRegion="polite">{t('tracking')} · TRACK-{order.id}</Text>}
     </>}
   </LocalPanel>;
 }
@@ -44,6 +98,8 @@ export function PsOperations() {
 export function HrOperations({ records }: { records: PreviewRecord[] }) {
   const t = useLocalCopy();
   const [tab, setTab] = useState<'staff' | 'letters' | 'payroll' | 'documents'>('staff');
+  const [letterKind, setLetterKind] = useState<'offer' | 'disciplinary' | 'showCause' | 'confirmation'>('confirmation');
+  const [documentKind, setDocumentKind] = useState<'contract' | 'policy' | 'letter'>('contract');
   const [employeeId, setEmployeeId] = useState('');
   const employee = records.find(row => row.id === employeeId) ?? records[0];
   const payroll = samplePayroll(350_000, 25_000, 12_000);
@@ -55,12 +111,22 @@ export function HrOperations({ records }: { records: PreviewRecord[] }) {
       <Segment items={records.map(row => ({ key: row.id, label: row.values.name }))}
         value={employee.id} onChange={setEmployeeId} />
       {tab === 'staff' && <Text>{employee.values.code} · {employee.values.position} · {employee.values.department} · {employee.values.status}</Text>}
-      {tab === 'letters' && <><Text>{t('draft')}</Text><Text>{employee.values.name}</Text><Text>{t('employmentLetter')}</Text></>}
+      {tab === 'letters' && <>
+        <Segment items={(['offer', 'disciplinary', 'showCause', 'confirmation'] as const).map(key => ({ key, label: t(key) }))}
+          value={letterKind} onChange={setLetterKind} />
+        <Text accessibilityRole="header">{t(letterKind)}</Text><Text>{t('draft')}</Text>
+        <Text>{employee.values.name} · {employee.values.position}</Text>
+        <Text>{t(({ offer: 'offerBody', disciplinary: 'disciplinaryBody', showCause: 'showCauseBody', confirmation: 'employmentLetter' } as const)[letterKind])}</Text>
+      </>}
       {tab === 'payroll' && payroll && <>
         <Text>{t('gross')} · {rm(payroll.gross)}</Text><Text>{t('deductions')} · {rm(12_000)}</Text>
         <Text>{t('net')} · {rm(payroll.net)}</Text>
       </>}
-      {tab === 'documents' && <Text>{employee.values.name} · employment-sample.pdf · 2026-12-08</Text>}
+      {tab === 'documents' && <>
+        <Segment items={(['contract', 'policy', 'letter'] as const).map(key => ({ key, label: t(key) }))}
+          value={documentKind} onChange={setDocumentKind} />
+        <Text>{t(documentKind)} · {employee.values.name} · demo-{documentKind}.pdf · 2026-12-08</Text>
+      </>}
     </>}
   </LocalPanel>;
 }

@@ -1,9 +1,10 @@
 import { sampleRentalTotals } from './local-operations';
-import { useLocalCopy } from './LocalPanels';
+import { findRentalFixture, fixtureBytes, rentalFixtures, type RentalFixture } from './rental-fixtures';
+import { Segment, useLocalCopy } from './LocalPanels';
 import { saveSampleFile } from './sample-files';
 import { useLanguage } from '../language';
 import { workspaceCopy } from './workspace-copy';
-import { rentalTrialLimit, sampleDocumentText, sampleDocumentTransition, sampleDocumentUpload } from './document-lifecycle';
+import { rentalTrialLimit, sampleDocumentText, sampleDocumentTransition } from './document-lifecycle';
 import { useRef, useState } from 'react';
 import { Button, StyleSheet, Text, View } from 'react-native';
 import { DraftScreen } from './DraftScreen';
@@ -35,12 +36,13 @@ export function RentalWorkspace() {
   const [used, setUsed] = useState(0);
   const [fileMessage, setFileMessage] = useState('');
   const countedUploads = useRef(new Set<string>());
-  const [selectedFile, setSelectedFile] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<RentalFixture>();
   const [previewFile, setPreviewFile] = useState(false);
   const form = rentalForms[resource];
+  const readyFixture = panel.mode === 'detail' ? findRentalFixture(panel.record.values.filename) : undefined;
   const totals = sampleRentalTotals(records);
   const back = () => {
-    setSelectedFile(false);
+    setSelectedFile(undefined);
     setPreviewFile(false);
     setFileMessage('');
     setPanel({ mode: 'list' });
@@ -60,14 +62,14 @@ export function RentalWorkspace() {
           <Button key={key} title={labels[key]} disabled={key === resource} onPress={() => setResource(key)} />)}
       </View>
       <Text style={styles.heading}>{labels[resource]}</Text>
-      <Button title="Create sample" disabled={resource !== 'documents' && used >= rentalTrialLimit} onPress={() => setPanel({ mode: 'create' })} />
-      {records[resource].length === 0 && <Text>No sample records.</Text>}
+      <Button title={t('createSample')} disabled={resource !== 'documents' && used >= rentalTrialLimit} onPress={() => setPanel({ mode: 'create' })} />
+      {records[resource].length === 0 && <Text>{t('empty')}</Text>}
       {records[resource].map(record => <Button key={record.id}
         title={record.values.name || record.values.title || record.values.filename || record.values.reference || record.id}
         onPress={() => setPanel({ mode: 'detail', record })} />)}
     </>}
     {panel.mode === 'detail' && <>
-      <Button title="Back to sample list" onPress={back} />
+      <Button title={t('sampleList')} onPress={back} />
       <Text style={styles.heading}>{form.title}</Text>
       <Text selectable>{panel.record.id}</Text>
       {form.fields.map(field => <Text key={field.key}>{field.label} · {panel.record.values[field.key] || '—'}</Text>)}
@@ -86,18 +88,20 @@ export function RentalWorkspace() {
           }} />}
           {panel.record.values.state === 'pending' && <>
             <Button title={t('edit')} onPress={() => setPanel({ mode: 'edit', record: panel.record })} />
-            <Button title={selectedFile ? 'Sample text selected' : 'Select synthetic text file'} onPress={() => setSelectedFile(true)} />
+            <Segment items={(['txt', 'png', 'jpeg', 'pdf'] as const).map(key => ({ key, label: rentalFixtures[key].filename }))}
+              value={selectedFile ?? ''} onChange={value => { if (value) setSelectedFile(value); }} />
             <Button title={workspaceCopy(locale, 'simulateFailure')} disabled={!selectedFile} onPress={() => {
               setFileMessage(workspaceCopy(locale, 'checkBeforeRetry'));
-              setSelectedFile(false);
+              setSelectedFile(undefined);
             }} />
             <Button title="Simulate upload" disabled={!selectedFile || used >= rentalTrialLimit} onPress={() => {
               if (countedUploads.current.has(panel.record.id) || !sampleDocumentTransition('pending', 'upload')) return;
               const { lease_id, property_id } = panel.record.values;
               if (Boolean(lease_id) === Boolean(property_id)) return;
-              const file = sampleDocumentUpload(lease_id ? { lease_id } : { property_id });
+              if (!selectedFile) return;
+              const file = rentalFixtures[selectedFile];
               const record = { ...panel.record, values: { ...panel.record.values, state: 'ready', filename: file.filename,
-                mime_type: file.mime_type, size: String(sampleDocumentText.length) } };
+                mime_type: file.mime, size: String(fixtureBytes(selectedFile).length) } };
               countedUploads.current.add(record.id);
               setUsed(count => count + 1);
               setRecords(current => ({ ...current, documents: current.documents.map(row => row.id === record.id ? record : row) }));
@@ -108,11 +112,11 @@ export function RentalWorkspace() {
           {panel.record.values.state === 'ready' && <Button title="Preview sample download" onPress={() => {
             if (sampleDocumentTransition('ready', 'download')) setPreviewFile(true);
           }} />}
-          {previewFile && <>
-            <Text selectable>{sampleDocumentText}</Text>
+          {previewFile && readyFixture && <>
+            <Text selectable>{readyFixture === 'txt' ? sampleDocumentText : rentalFixtures[readyFixture].filename}</Text>
             <Button title={t('saveFile')} onPress={() => {
               try {
-                saveSampleFile('myops-sample-rental.txt', sampleDocumentText);
+                saveSampleFile(rentalFixtures[readyFixture].filename, fixtureBytes(readyFixture));
                 setFileMessage(t('saved'));
               } catch {
                 setFileMessage(t('failed'));
@@ -120,10 +124,10 @@ export function RentalWorkspace() {
             }} />
           </>}
         </>
-        : <Button title="Edit sample" onPress={() => setPanel({ mode: 'edit', record: panel.record })} />}
+        : <Button title={t('edit')} onPress={() => setPanel({ mode: 'edit', record: panel.record })} />}
     </>}
     {(panel.mode === 'create' || panel.mode === 'edit') && <>
-      <Button title="Back to sample list" onPress={back} />
+      <Button title={t('sampleList')} onPress={back} />
       <DraftScreen form={form} initialValues={panel.mode === 'edit' ? panel.record.values : undefined}
         choices={{
           property_id: records.properties.map(row => ({ label: row.values.name, value: row.id })),
