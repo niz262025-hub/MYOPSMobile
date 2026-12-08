@@ -1,3 +1,8 @@
+import { useLanguage } from '../language';
+import { WorkspaceFilters, emptyFilters } from './WorkspaceFilters';
+import { filterWorkspace } from './workspace-tools';
+import { workspaceCopy } from './workspace-copy';
+import { SamplePacking } from './SamplePacking';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Button, StyleSheet, Text, View } from 'react-native';
 import { ReferencePreview, StockAdjustment, type StockMovement } from './OperationalPreview';
@@ -19,6 +24,10 @@ const sampleLists: Record<PreviewModule, unknown> = {
 };
 
 export function ModuleWorkspace({ module }: { module: PreviewModule }) {
+  const { locale } = useLanguage();
+  const [filters, setFilters] = useState(emptyFilters);
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const { label, form, editable } = modulePreviews[module];
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [panel, setPanel] = useState<Panel>({ mode: 'list' });
@@ -37,12 +46,18 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
       }
     }, 0);
     return () => clearTimeout(timer);
-  }, [module, includeSample]);
+  }, [module, includeSample, attempt]);
 
   if (state.status !== 'ready') return <View style={styles.section}>
     {state.status === 'loading'
       ? <ActivityIndicator accessibilityLabel="Loading sample records" />
-      : <Text accessibilityRole="alert">Sample records could not be loaded.</Text>}
+      : <>
+        <Text accessibilityRole="alert">Sample records could not be loaded.</Text>
+        <Button title={workspaceCopy(locale, 'retry')} onPress={() => {
+          setState({ status: 'loading' });
+          setAttempt(value => value + 1);
+        }} />
+      </>}
   </View>;
 
   if (panel.mode === 'create' || panel.mode === 'edit') {
@@ -82,7 +97,7 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
   }
 
   if (panel.mode === 'detail') return <View style={styles.section}>
-    <Button title="Back to sample list" onPress={() => setPanel({ mode: 'list' })} />
+    <Button title="Back to sample list" onPress={() => { setConfirmArchive(false); setPanel({ mode: 'list' }); }} />
     {notice ? <Text accessibilityLiveRegion="polite">{notice}</Text> : null}
     {form.fields.map(field => <Text key={field.key} style={styles.text}>
       {field.label} · {panel.record.values[field.key] || '—'}
@@ -106,15 +121,30 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
         setMovements(current => ({ ...current, [id]: [...(current[id] ?? []), movement] }));
         updateSample(panel.record, { stock: String(movement.stockAfter) });
       }} />}
+    {module === 'opsflow' && (confirmArchive ? <View style={styles.section}>
+      <Button title={workspaceCopy(locale, 'archiveConfirm')} onPress={() => {
+        updateSample(panel.record, { status: 'archived' });
+        setConfirmArchive(false);
+        setPanel({ mode: 'list' });
+      }} />
+      <Button title={workspaceCopy(locale, 'cancel')} onPress={() => setConfirmArchive(false)} />
+    </View> : <Button title={workspaceCopy(locale, 'archive')} onPress={() => setConfirmArchive(true)} />)}
     {editable && <Button title="Edit sample" onPress={() => setPanel({ mode: 'edit', record: panel.record })} />}
   </View>;
 
+  const filterable = module === 'opshr' || module === 'opsflow';
+  const visible = filterable
+    ? filterWorkspace(module, state.records, filters.query, filters.department, filters.status)
+    : state.records;
   return <View style={styles.section}>
     <Text style={styles.text}>{label} · local sample workspace</Text>
     <ReferencePreview module={module} records={state.records} />
+    {module === 'opsps' && <SamplePacking />}
+    {filterable && <WorkspaceFilters employee={module === 'opshr'} value={filters} onChange={setFilters} />}
     <Button title="Create sample" onPress={() => setPanel({ mode: 'create' })} />
     {state.records.length === 0 && <Text style={styles.text}>No sample records.</Text>}
-    {state.records.map(record => <Button key={record.id}
+    {state.records.length > 0 && visible.length === 0 && <Text>{workspaceCopy(locale, 'noMatches')}</Text>}
+    {visible.map(record => <Button key={record.id}
       title={record.values.name || record.values.description || record.values.reference || record.id}
       onPress={() => {
         setNotice('');

@@ -1,3 +1,5 @@
+import { useLanguage } from '../language';
+import { workspaceCopy } from './workspace-copy';
 import { useState } from 'react';
 import { Button, StyleSheet, Text, TextInput, View } from 'react-native';
 import { sampleStockAdjustment } from './operational-actions';
@@ -7,6 +9,7 @@ import { sampleFinanceReports, sampleHrCounts } from './sample-reports';
 const rm = (cents: number) => 'RM ' + (cents / 100).toFixed(2);
 
 export function ReferencePreview({ module, records }: { module: PreviewModule; records: PreviewRecord[] }) {
+  const { locale } = useLanguage();
   const [visible, setVisible] = useState(false);
   if (module !== 'opsfinance' && module !== 'opshr') return null;
   const label = module === 'opsfinance' ? 'Sample accounts and reports' : 'Sample HR reports';
@@ -21,11 +24,15 @@ export function ReferencePreview({ module, records }: { module: PreviewModule; r
       <Text>Trial balance · Debit {rm(finance.debit)} · Credit {rm(finance.credit)}</Text>
       <Text>Profit and loss · Income {rm(finance.income)} · Expenses {rm(finance.expenses)} · Net {rm(finance.net)}</Text>
       <Text>Balance sheet · Assets {rm(finance.assets)} · Liabilities RM 0.00 · Equity {rm(finance.equity)}</Text>
+      <Text>{workspaceCopy(locale, 'statement')}</Text>
+      <Text>{rm(finance.ledger.filter(line => line.account === 'Cash')
+        .reduce((balance, line) => balance + line.debit - line.credit, 0))}</Text>
       <Text>General ledger</Text>
       {finance.ledger.map((line, index) =>
         <Text key={index}>{line.account} · Debit {rm(line.debit)} · Credit {rm(line.credit)}</Text>)}
     </> : <>
       <Text>Employees · {hr.employees} · Active · {hr.active}</Text>
+      <Text>{workspaceCopy(locale, 'netPayroll')} · {rm(350_000 + 25_000 - 12_000)}</Text>
       <Text>Pending leave · 1 (sample)</Text>
       <Text>Leave · Sample employee · Annual · 2026-12-10–2026-12-11 · Pending</Text>
       <Text>Attendance · Sample employee · 2026-12-01 · Hadir</Text>

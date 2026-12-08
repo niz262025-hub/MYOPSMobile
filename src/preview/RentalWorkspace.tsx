@@ -1,3 +1,5 @@
+import { useLanguage } from '../language';
+import { workspaceCopy } from './workspace-copy';
 import { rentalTrialLimit, sampleDocumentText, sampleDocumentTransition, sampleDocumentUpload } from './document-lifecycle';
 import { useRef, useState } from 'react';
 import { Button, StyleSheet, Text, View } from 'react-native';
@@ -21,6 +23,7 @@ const sampleRecords: RentalRecords = {
 type Panel = { mode: 'list' | 'create' } | { mode: 'detail' | 'edit'; record: RentalRecord };
 
 export function RentalWorkspace() {
+  const { locale } = useLanguage();
   const [resource, setResource] = useState<RentalResource>('properties');
   const [records, setRecords] = useState(sampleRecords);
   const [panel, setPanel] = useState<Panel>({ mode: 'list' });
@@ -74,6 +77,10 @@ export function RentalWorkspace() {
           }} />}
           {panel.record.values.state === 'pending' && <>
             <Button title={selectedFile ? 'Sample text selected' : 'Select synthetic text file'} onPress={() => setSelectedFile(true)} />
+            <Button title={workspaceCopy(locale, 'simulateFailure')} disabled={!selectedFile} onPress={() => {
+              setFileMessage(workspaceCopy(locale, 'checkBeforeRetry'));
+              setSelectedFile(false);
+            }} />
             <Button title="Simulate upload" disabled={!selectedFile || used >= rentalTrialLimit} onPress={() => {
               if (countedUploads.current.has(panel.record.id) || !sampleDocumentTransition('pending', 'upload')) return;
               const { lease_id, property_id } = panel.record.values;
