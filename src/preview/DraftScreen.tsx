@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
-import { validateDraft, type DraftForm, type DraftValidation, type DraftValues, type FieldKind } from './drafts';
+import { prepareRentalProperty } from './rental-property';
+import { draftForms, validateDraft, type DraftForm, type DraftValidation, type DraftValues, type FieldKind } from './drafts';
 
 const keyboards: Partial<Record<FieldKind, KeyboardTypeOptions>> = {
   email: 'email-address',
@@ -12,6 +13,42 @@ const keyboards: Partial<Record<FieldKind, KeyboardTypeOptions>> = {
 export function DraftScreen({ form }: { form: DraftForm }) {
   const [draft, setDraft] = useState<DraftValues>({});
   const [result, setResult] = useState<DraftValidation | null>(null);
+
+  function review() {
+    const validation = validateDraft(form, draft);
+    if (validation.ok && form === draftForms.opsrental) {
+      const property = prepareRentalProperty(validation.values);
+      if (!property.ok) {
+        setResult(property);
+        return;
+      }
+    }
+    setResult(validation);
+  }
+
+  if (result?.ok) {
+    return <View style={styles.form}>
+      <Text style={styles.title}>Review {form.title.toLowerCase()}</Text>
+      <Text style={styles.label}>Validated locally. Use sample data only.</Text>
+      {form.fields.filter(field => result.values[field.key]).map(field =>
+        <View key={field.key} style={styles.field}>
+          <Text style={styles.label}>{field.label}</Text>
+          <Text style={styles.value}>{result.values[field.key]}</Text>
+        </View>
+      )}
+      <View style={styles.actions}>
+        <Pressable accessibilityRole="button" style={styles.button} onPress={() => setResult(null)}>
+          <Text style={styles.buttonText}>Edit draft</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" style={styles.button} onPress={() => {
+          setDraft({});
+          setResult(null);
+        }}>
+          <Text style={styles.buttonText}>Clear draft</Text>
+        </Pressable>
+      </View>
+    </View>;
+  }
 
   return <View style={styles.form}>
     <Text style={styles.title}>{form.title}</Text>
@@ -35,15 +72,9 @@ export function DraftScreen({ form }: { form: DraftForm }) {
         {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       </View>;
     })}
-    <Pressable accessibilityRole="button" style={styles.button} onPress={() => setResult(validateDraft(form, draft))}>
-      <Text style={styles.buttonText}>Validate draft</Text>
+    <Pressable accessibilityRole="button" style={styles.button} onPress={review}>
+      <Text style={styles.buttonText}>Review draft</Text>
     </Pressable>
-    {result?.ok && <View accessible accessibilityLiveRegion="polite">
-      <Text style={styles.label}>Draft validated locally.</Text>
-      {form.fields.filter(field => result.values[field.key]).map(field =>
-        <Text key={field.key} style={styles.label}>{field.label} · {result.values[field.key]}</Text>
-      )}
-    </View>}
   </View>;
 }
 
@@ -52,6 +83,8 @@ const styles = StyleSheet.create({
   title: { color: '#303F94', fontSize: 21, fontWeight: '700' },
   label: { color: '#3E4961', fontSize: 15 },
   field: { gap: 6 },
+  value: { color: '#26314B', fontSize: 16, fontWeight: '600' },
+  actions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   input: { color: '#26314B', backgroundColor: '#fff', borderColor: '#9FA9C0', borderWidth: 1, borderRadius: 8, minHeight: 44, padding: 10 },
   multiline: { minHeight: 76, textAlignVertical: 'top' },
   error: { color: '#AA2832' },
