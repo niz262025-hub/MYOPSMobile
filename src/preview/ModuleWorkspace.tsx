@@ -1,4 +1,5 @@
-import { previewField } from './legacy-copy';
+import { previewField, previewValue } from './legacy-copy';
+import type { LocalKey } from './local-copy';
 import { useLocalCopy } from './LocalPanels';
 import { InventoryDocuments } from './InventoryDocuments';
 import { useLanguage } from '../language';
@@ -27,17 +28,24 @@ const sampleLists: Record<PreviewModule, unknown> = {
   opsflow: [{ id: 'sample-product', name: 'Sample product', sku: 'DEMO-1', sellingPrice: 25, minStock: 0, unit: 'pcs' }],
 };
 
+const fixtureCaptions: Record<string, DraftValues> = {
+  'sample-transaction': { description: 'Sample sale' },
+  'sample-trip': { name: 'Sample trip', destination: 'Example Mall' },
+  'sample-employee': { name: 'Sample Employee', position: 'Assistant' },
+  'sample-product': { name: 'Sample product' },
+};
+
 export function ModuleWorkspace({ module }: { module: PreviewModule }) {
   const { locale } = useLanguage();
   const t = useLocalCopy();
   const [filters, setFilters] = useState(emptyFilters);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const { label, form, editable } = modulePreviews[module];
+  const { form, editable } = modulePreviews[module];
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [panel, setPanel] = useState<Panel>({ mode: 'list' });
   const [movements, setMovements] = useState<Record<string, StockMovement[]>>({});
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<LocalKey>();
   const [includeSample, setIncludeSample] = useState(true);
   const nextId = useRef(1);
 
@@ -55,9 +63,9 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
 
   if (state.status !== 'ready') return <View style={styles.section}>
     {state.status === 'loading'
-      ? <ActivityIndicator accessibilityLabel="Loading sample records" />
+      ? <ActivityIndicator accessibilityLabel={t('loadingSamples')} />
       : <>
-        <Text accessibilityRole="alert">Sample records could not be loaded.</Text>
+        <Text accessibilityRole="alert">{t('loadFailed')}</Text>
         <Button title={workspaceCopy(locale, 'retry')} onPress={() => {
           setState({ status: 'loading' });
           setAttempt(value => value + 1);
@@ -87,7 +95,7 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
           }
           const records = editing ? state.records.map(row => row.id === record.id ? record : row) : [record, ...state.records];
           setState({ status: 'ready', records });
-          setNotice(editing ? 'Sample changes saved.' : 'Sample record created.');
+          setNotice(editing ? 'changesSaved' : 'created');
           setPanel({ mode: 'detail', record });
         }}
       />
@@ -103,19 +111,19 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
 
   if (panel.mode === 'detail') return <View style={styles.section}>
     <Button title={t('sampleList')} onPress={() => { setConfirmArchive(false); setPanel({ mode: 'list' }); }} />
-    {notice ? <Text accessibilityLiveRegion="polite">{notice}</Text> : null}
+    {notice ? <Text accessibilityLiveRegion="polite">{t(notice)}</Text> : null}
     {form.fields.map(field => <Text key={field.key} style={styles.text}>
-      {previewField(locale, field.key, field.label)} · {panel.record.values[field.key] || '—'}
+      {previewField(locale, field.key, field.label)} · {previewValue(locale, field.key, panel.record.values[field.key] || '—', fixtureCaptions[panel.record.id]?.[field.key])}
     </Text>)}
     {module === 'opsps' && <>
-      <Text>Trip status · {panel.record.values.status ?? 'planning'}</Text>
-      {(!panel.record.values.status || panel.record.values.status === 'planning') && <Button title="Open sample trip" onPress={() => {
+      <Text>{t('tripStatus')} · {previewValue(locale, 'status', panel.record.values.status ?? 'planning')}</Text>
+      {(!panel.record.values.status || panel.record.values.status === 'planning') && <Button title={t('tripOpen')} onPress={() => {
         updateSample(panel.record, { status: 'open' });
-        setNotice('Sample trip opened.');
+        setNotice('tripOpened');
       }} />}
-      {panel.record.values.status !== 'closed' && <Button title="Close sample trip" onPress={() => {
+      {panel.record.values.status !== 'closed' && <Button title={t('tripClose')} onPress={() => {
         updateSample(panel.record, { status: 'closed' });
-        setNotice('Sample trip closed.');
+        setNotice('tripClosed');
       }} />}
     </>}
     {module === 'opsflow' && <StockAdjustment key={panel.record.id}
@@ -142,7 +150,7 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
     ? filterWorkspace(module, state.records, filters.query, filters.department, filters.status)
     : state.records;
   return <View style={styles.section}>
-    <Text style={styles.text}>{label} · local sample workspace</Text>
+    <Text style={styles.text}>{t(({ opsfinance: 'transactions', opsps: 'trips', opshr: 'employees', opsflow: 'productList' } as const)[module])} · {t('sampleWorkspace')}</Text>
     <ReferencePreview module={module} records={state.records} />
     {module === 'opsfinance' && <FinanceOperations />}
     {module === 'opsps' && <PsOperations />}
@@ -153,13 +161,14 @@ export function ModuleWorkspace({ module }: { module: PreviewModule }) {
     {state.records.length === 0 && <Text style={styles.text}>{t('empty')}</Text>}
     {state.records.length > 0 && visible.length === 0 && <Text>{workspaceCopy(locale, 'noMatches')}</Text>}
     {visible.map(record => <Button key={record.id}
-      title={record.values.name || record.values.description || record.values.reference || record.id}
+      title={previewValue(locale, 'caption', record.values.name || record.values.description || record.values.reference || record.id,
+        fixtureCaptions[record.id]?.name ?? fixtureCaptions[record.id]?.description)}
       onPress={() => {
-        setNotice('');
+        setNotice(undefined);
         setPanel({ mode: 'detail', record });
       }} />)}
     {includeSample && state.records.length === 1 && !state.records[0].id.startsWith('local-') &&
-      <Button title="Start with empty sample list" onPress={() => {
+      <Button title={t('emptyStart')} onPress={() => {
         setState({ status: 'loading' });
         setIncludeSample(false);
       }} />}

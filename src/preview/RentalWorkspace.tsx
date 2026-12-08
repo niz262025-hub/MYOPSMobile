@@ -1,18 +1,19 @@
-import { previewField } from './legacy-copy';
+import { previewCaption, previewField, previewValue } from './legacy-copy';
 import { sampleRentalTotals } from './local-operations';
 import { findRentalFixture, fixtureBytes, rentalFixtures, type RentalFixture } from './rental-fixtures';
+import type { LocalKey } from './local-copy';
 import { Segment, useLocalCopy } from './LocalPanels';
 import { saveSampleFile } from './sample-files';
 import { useLanguage } from '../language';
 import { workspaceCopy } from './workspace-copy';
-import { rentalTrialLimit, sampleDocumentText, sampleDocumentTransition } from './document-lifecycle';
+import { rentalTrialLimit, sampleDocumentTransition } from './document-lifecycle';
 import { useRef, useState } from 'react';
 import { Button, StyleSheet, Text, View } from 'react-native';
 import { DraftScreen } from './DraftScreen';
 import { prepareRentalRecord, rentalForms, rentalSampleId, sampleTenantId, type RentalRecord, type RentalRecords, type RentalResource } from './rental-resources';
 
-const labels: Record<RentalResource, string> = {
-  properties: 'Properties', leases: 'Tenancies', payments: 'Payments', tickets: 'Maintenance', documents: 'Documents',
+const labels: Record<RentalResource, LocalKey> = {
+  properties: 'properties', leases: 'tenancies', payments: 'payments', tickets: 'maintenance', documents: 'documents',
 };
 const sampleRecords: RentalRecords = {
   properties: [{ id: rentalSampleId(1), values: { name: 'Sample property', address: 'Sample address' } }],
@@ -35,7 +36,7 @@ export function RentalWorkspace() {
   const [panel, setPanel] = useState<Panel>({ mode: 'list' });
   const nextId = useRef(10);
   const [used, setUsed] = useState(0);
-  const [fileMessage, setFileMessage] = useState('');
+  const [fileMessage, setFileMessage] = useState<LocalKey | 'checkBeforeRetry'>();
   const countedUploads = useRef(new Set<string>());
   const [selectedFile, setSelectedFile] = useState<RentalFixture>();
   const [previewFile, setPreviewFile] = useState(false);
@@ -45,14 +46,14 @@ export function RentalWorkspace() {
   const back = () => {
     setSelectedFile(undefined);
     setPreviewFile(false);
-    setFileMessage('');
+    setFileMessage(undefined);
     setPanel({ mode: 'list' });
   };
 
   return <View style={styles.section}>
-    <Text>OpsRental · sample workspace</Text>
-    <Text>Sample trial usage · {used}/{rentalTrialLimit} counted operations</Text>
-    {!!fileMessage && <Text accessibilityLiveRegion="polite">{fileMessage}</Text> }
+    <Text>OpsRental · {t('sampleWorkspace')}</Text>
+    <Text>{t('trialUsage')} · {used}/{rentalTrialLimit}</Text>
+    {!!fileMessage && <Text accessibilityLiveRegion="polite">{fileMessage === 'checkBeforeRetry' ? workspaceCopy(locale, fileMessage) : t(fileMessage)}</Text> }
     {panel.mode === 'list' && <>
       <Text accessibilityRole="header">{t('properties')} · {totals.properties}</Text>
       <Text>{t('activeLeases')} · {totals.activeLeases}</Text>
@@ -60,28 +61,30 @@ export function RentalWorkspace() {
       <Text>{t('openTickets')} · {totals.openTickets}</Text>
       <View style={styles.tabs}>
         {(Object.keys(labels) as RentalResource[]).map(key =>
-          <Button key={key} title={labels[key]} disabled={key === resource} onPress={() => setResource(key)} />)}
+          <Button key={key} title={t(labels[key])} disabled={key === resource} onPress={() => setResource(key)} />)}
       </View>
-      <Text style={styles.heading}>{labels[resource]}</Text>
+      <Text style={styles.heading}>{t(labels[resource])}</Text>
       <Button title={t('createSample')} disabled={resource !== 'documents' && used >= rentalTrialLimit} onPress={() => setPanel({ mode: 'create' })} />
       {records[resource].length === 0 && <Text>{t('empty')}</Text>}
       {records[resource].map(record => <Button key={record.id}
-        title={record.values.name || record.values.title || record.values.filename || record.values.reference || record.id}
+        title={previewValue(locale, 'name', record.values.name || record.values.title || record.values.filename || record.values.reference || record.id,
+          record.id === rentalSampleId(1) ? 'Sample property' : undefined)}
         onPress={() => setPanel({ mode: 'detail', record })} />)}
     </>}
     {panel.mode === 'detail' && <>
       <Button title={t('sampleList')} onPress={back} />
-      <Text style={styles.heading}>{form.title}</Text>
+      <Text style={styles.heading}>{previewCaption(locale, form.title)}</Text>
       <Text selectable>{panel.record.id}</Text>
-      {form.fields.map(field => <Text key={field.key}>{previewField(locale, field.key, field.label)} · {panel.record.values[field.key] || '—'}</Text>)}
-      {resource === 'payments' && panel.record.values.paid_at && <Text>Paid at · {panel.record.values.paid_at}</Text>}
+      {form.fields.map(field => <Text key={field.key}>{previewField(locale, field.key, field.label)} · {previewValue(locale, field.key, panel.record.values[field.key] || '—',
+        panel.record.id === rentalSampleId(1) ? sampleRecords.properties[0].values[field.key] : undefined)}</Text>)}
+      {resource === 'payments' && panel.record.values.paid_at && <Text>{t('paidAt')} · {panel.record.values.paid_at}</Text>}
       {resource === 'documents'
         ? <>
-          <Text>Sample document state · {panel.record.values.state ?? 'pending'}</Text>
-          {panel.record.values.state === 'deleting' ? <Button title="Finish sample removal" onPress={() => {
+          <Text>{t('documentState')} · {previewValue(locale, 'status', panel.record.values.state ?? 'pending')}</Text>
+          {panel.record.values.state === 'deleting' ? <Button title={t('removeDone')} onPress={() => {
             setRecords(current => ({ ...current, documents: current.documents.filter(row => row.id !== panel.record.id) }));
             back();
-          }} /> : <Button title="Remove sample document" onPress={() => {
+          }} /> : <Button title={t('removeDoc')} onPress={() => {
             const record = { ...panel.record, values: { ...panel.record.values, state: 'deleting' } };
             setPreviewFile(false);
             setRecords(current => ({ ...current, documents: current.documents.map(row => row.id === record.id ? record : row) }));
@@ -92,10 +95,10 @@ export function RentalWorkspace() {
             <Segment items={(['txt', 'png', 'jpeg', 'pdf'] as const).map(key => ({ key, label: rentalFixtures[key].filename }))}
               value={selectedFile ?? ''} onChange={value => { if (value) setSelectedFile(value); }} />
             <Button title={workspaceCopy(locale, 'simulateFailure')} disabled={!selectedFile} onPress={() => {
-              setFileMessage(workspaceCopy(locale, 'checkBeforeRetry'));
+              setFileMessage('checkBeforeRetry');
               setSelectedFile(undefined);
             }} />
-            <Button title="Simulate upload" disabled={!selectedFile || used >= rentalTrialLimit} onPress={() => {
+            <Button title={t('simulateUpload')} disabled={!selectedFile || used >= rentalTrialLimit} onPress={() => {
               if (countedUploads.current.has(panel.record.id) || !sampleDocumentTransition('pending', 'upload')) return;
               const { lease_id, property_id } = panel.record.values;
               if (Boolean(lease_id) === Boolean(property_id)) return;
@@ -106,21 +109,21 @@ export function RentalWorkspace() {
               countedUploads.current.add(record.id);
               setUsed(count => count + 1);
               setRecords(current => ({ ...current, documents: current.documents.map(row => row.id === record.id ? record : row) }));
-              setFileMessage('Sample upload complete.');
+              setFileMessage('uploadDone');
               setPanel({ mode: 'detail', record });
             }} />
           </>}
-          {panel.record.values.state === 'ready' && <Button title="Preview sample download" onPress={() => {
+          {panel.record.values.state === 'ready' && <Button title={t('previewDownload')} onPress={() => {
             if (sampleDocumentTransition('ready', 'download')) setPreviewFile(true);
           }} />}
           {previewFile && readyFixture && <>
-            <Text selectable>{readyFixture === 'txt' ? sampleDocumentText : rentalFixtures[readyFixture].filename}</Text>
+            <Text selectable>{readyFixture === 'txt' ? t('sampleDocument') : rentalFixtures[readyFixture].filename}</Text>
             <Button title={t('saveFile')} onPress={() => {
               try {
                 saveSampleFile(rentalFixtures[readyFixture].filename, fixtureBytes(readyFixture));
-                setFileMessage(t('saved'));
+                setFileMessage('saved');
               } catch {
-                setFileMessage(t('failed'));
+                setFileMessage('failed');
               }
             }} />
           </>}
@@ -131,13 +134,13 @@ export function RentalWorkspace() {
       <Button title={t('sampleList')} onPress={back} />
       <DraftScreen form={form} initialValues={panel.mode === 'edit' ? panel.record.values : undefined}
         choices={{
-          property_id: records.properties.map(row => ({ label: row.values.name, value: row.id })),
+          property_id: records.properties.map(row => ({ label: previewValue(locale, 'name', row.values.name, row.id === rentalSampleId(1) ? 'Sample property' : undefined), value: row.id })),
           lease_id: records.leases.map(row => ({
-            label: (records.properties.find(property => property.id === row.values.property_id)?.values.name ?? 'Property')
-              + ' · ' + row.values.start_date,
+            label: previewValue(locale, 'name', records.properties.find(property => property.id === row.values.property_id)?.values.name ?? t('property'),
+              row.values.property_id === rentalSampleId(1) ? 'Sample property' : undefined) + ' · ' + row.values.start_date,
             value: row.id,
           })),
-          tenant_user_id: [{ label: 'Sample tenant', value: sampleTenantId }],
+          tenant_user_id: [{ label: t('tenant'), value: sampleTenantId }],
         }}
         validate={draft => prepareRentalRecord(resource, draft, records, panel.mode === 'edit' && panel.record.values.paid_at || new Date().toISOString())}
         onSave={values => {

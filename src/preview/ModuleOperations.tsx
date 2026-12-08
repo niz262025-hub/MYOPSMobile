@@ -1,3 +1,5 @@
+import { useLanguage } from '../language';
+import { previewCaption, previewValue } from './legacy-copy';
 import { ProductMedia, type ProductMediaChoice } from './ProductMedia';
 import { useState } from 'react';
 import { Text } from 'react-native';
@@ -19,6 +21,7 @@ const sampleOrders: SampleOrder[] = [1, 2, 3].map(number => ({
 }));
 
 export function PsOperations() {
+  const { locale } = useLanguage();
   const t = useLocalCopy();
   const [tab, setTab] = useState<'products' | 'orders' | 'shipping'>('products');
   const [tripId, setTripId] = useState(sampleProducts[0].tripId);
@@ -45,7 +48,7 @@ export function PsOperations() {
     <Segment items={(['products', 'orders', 'shipping'] as const).map(key => ({ key, label: t(key) }))}
       value={tab} onChange={setTab} />
     {tab === 'products' && <>
-      <Text>{product.name} · {product.category} · RM {product.sellingPrice}</Text>
+      <Text>{product.name} · {previewCaption(locale, product.category)} · RM {product.sellingPrice}</Text>
       <Segment items={product.variants.map(row => ({ key: row.id, label: row.size }))} value={variantId}
         onChange={value => { setVariantId(value); setEdit(undefined); setResult(undefined); }} />
       <Text>{t('stock')} · {variant.stock}</Text>
@@ -99,6 +102,7 @@ export function PsOperations() {
 }
 
 export function HrOperations({ records }: { records: PreviewRecord[] }) {
+  const { locale } = useLanguage();
   const t = useLocalCopy();
   const [tab, setTab] = useState<'staff' | 'letters' | 'payroll' | 'documents'>('staff');
   const [letterKind, setLetterKind] = useState<'offer' | 'disciplinary' | 'showCause' | 'confirmation'>('confirmation');
@@ -111,14 +115,14 @@ export function HrOperations({ records }: { records: PreviewRecord[] }) {
     <Segment items={(['staff', 'letters', 'payroll', 'documents'] as const).map(key => ({ key, label: t(key) }))}
       value={tab} onChange={setTab} />
     {!employee ? <Text>{t('empty')}</Text> : <>
-      <Segment items={records.map(row => ({ key: row.id, label: row.values.name }))}
+      <Segment items={records.map(row => ({ key: row.id, label: previewValue(locale, 'name', row.values.name, row.id === 'sample-employee' ? 'Sample Employee' : undefined) }))}
         value={employee.id} onChange={setEmployeeId} />
-      {tab === 'staff' && <Text>{employee.values.code} · {employee.values.position} · {employee.values.department} · {employee.values.status}</Text>}
+      {tab === 'staff' && <Text>{employee.values.code} · {previewValue(locale, 'position', employee.values.position, employee.id === 'sample-employee' ? 'Assistant' : undefined)} · {previewValue(locale, 'department', employee.values.department)} · {previewValue(locale, 'status', employee.values.status)}</Text>}
       {tab === 'letters' && <>
         <Segment items={(['offer', 'disciplinary', 'showCause', 'confirmation'] as const).map(key => ({ key, label: t(key) }))}
           value={letterKind} onChange={setLetterKind} />
         <Text accessibilityRole="header">{t(letterKind)}</Text><Text>{t('draft')}</Text>
-        <Text>{employee.values.name} · {employee.values.position}</Text>
+        <Text>{previewValue(locale, 'name', employee.values.name, employee.id === 'sample-employee' ? 'Sample Employee' : undefined)} · {previewValue(locale, 'position', employee.values.position, employee.id === 'sample-employee' ? 'Assistant' : undefined)}</Text>
         <Text>{t(({ offer: 'offerBody', disciplinary: 'disciplinaryBody', showCause: 'showCauseBody', confirmation: 'employmentLetter' } as const)[letterKind])}</Text>
       </>}
       {tab === 'payroll' && payroll && <>
@@ -128,7 +132,7 @@ export function HrOperations({ records }: { records: PreviewRecord[] }) {
       {tab === 'documents' && <>
         <Segment items={(['contract', 'policy', 'letter'] as const).map(key => ({ key, label: t(key) }))}
           value={documentKind} onChange={setDocumentKind} />
-        <Text>{t(documentKind)} · {employee.values.name} · demo-{documentKind}.pdf · 2026-12-08</Text>
+        <Text>{t(documentKind)} · {previewValue(locale, 'name', employee.values.name, employee.id === 'sample-employee' ? 'Sample Employee' : undefined)} · demo-{documentKind}.pdf · 2026-12-08</Text>
       </>}
     </>}
   </LocalPanel>;

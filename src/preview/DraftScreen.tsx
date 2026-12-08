@@ -1,5 +1,5 @@
 import { useLanguage } from '../language';
-import { previewField, previewValidation } from './legacy-copy';
+import { previewCaption, previewField, previewValidation, previewValue } from './legacy-copy';
 import { useLocalCopy } from './LocalPanels';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
@@ -39,12 +39,12 @@ export function DraftScreen({ form, initialValues = {}, validate, onSave, choice
 
   if (result?.ok) {
     return <View style={styles.form}>
-      <Text style={styles.title}>Review {form.title.toLowerCase()}</Text>
+      <Text style={styles.title}>{t('reviewDraft')} · {previewCaption(locale, form.title)}</Text>
       <Text style={styles.label}>{t('localValidated')}</Text>
       {form.fields.filter(field => result.values[field.key]).map(field =>
         <View key={field.key} style={styles.field}>
           <Text style={styles.label}>{previewField(locale, field.key, field.label)}</Text>
-          <Text style={styles.value}>{result.values[field.key]}</Text>
+          <Text style={styles.value}>{previewValue(locale, field.key, result.values[field.key])}</Text>
         </View>
       )}
       <View style={styles.actions}>
@@ -65,7 +65,7 @@ export function DraftScreen({ form, initialValues = {}, validate, onSave, choice
   }
 
   return <View style={styles.form}>
-    <Text style={styles.title}>{form.title}</Text>
+    <Text style={styles.title}>{previewCaption(locale, form.title)}</Text>
     <Text style={styles.label}>{t('localDraft')}</Text>
     {form.fields.map(field => {
       const error = result?.ok === false ? result.errors[field.key] : undefined;
@@ -83,7 +83,7 @@ export function DraftScreen({ form, initialValues = {}, validate, onSave, choice
               onPress={() => change(option.value)} style={styles.button}>
               <Text style={styles.buttonText}>{(draft[field.key] ?? '') === option.value ? '✓ ' : ''}{option.label}</Text>
             </Pressable>)}
-          {options.length === 0 && <Text style={styles.label}>Create a related sample record first.</Text>}
+          {options.length === 0 && <Text style={styles.label}>{t('relatedFirst')}</Text>}
         </View> : <TextInput
           accessibilityLabel={previewField(locale, field.key, field.label)}
           value={draft[field.key] ?? ''}
