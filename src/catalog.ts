@@ -19,3 +19,18 @@ export const catalog: CatalogApp[] = [
   { name: 'OpsClinic', slug: 'opsclinic', icon: '🩺', phase: 2 },
   { name: 'OpsHome', slug: 'opshome', icon: '💡', phase: 2 },
 ];
+
+export function normalizeProductStates(value: unknown): Record<string, 'active' | 'none' | 'coming_soon'> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const states = Object.fromEntries(Object.entries(value).filter(([, state]) =>
+    state === 'active' || state === 'none' || state === 'coming_soon')) as Record<string, 'active' | 'none' | 'coming_soon'>;
+  // Central uses opsp for OpsPS. Conflicting values must never display active access.
+  if (Object.prototype.hasOwnProperty.call(states, 'opsp')) {
+    if (Object.prototype.hasOwnProperty.call(states, 'opsps') && states.opsps !== states.opsp) {
+      delete states.opsps;
+    } else {
+      states.opsps = states.opsp;
+    }
+  }
+  return states;
+}

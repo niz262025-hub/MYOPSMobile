@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useEffect, useState } from 'react';
 import { View, Text, FlatList, StyleSheet, Pressable } from 'react-native';
-import { catalog } from '../src/catalog';
+import { catalog, normalizeProductStates } from '../src/catalog';
 import type { CatalogApp } from '../src/catalog';
 import { startMobileLogin } from '../src/auth/native-login';
 import { bootstrapMobileSession, getMobileAccessToken, logoutMobileSession } from '../src/auth/mobile-api';
@@ -19,8 +19,7 @@ async function loadApplicationStates(token: string): Promise<Record<string, unkn
       || !['personal', 'business'].includes(account.account_type)
       || typeof account.workspace?.organization_id !== 'string' || !account.workspace.organization_id
       || !account.products || typeof account.products !== 'object' || Array.isArray(account.products)) return {};
-  return Object.fromEntries(Object.entries(account.products).filter(([, state]) =>
-    state === 'active' || state === 'none' || state === 'coming_soon'));
+  return normalizeProductStates(account.products);
 }
 
 export default function Home() {
